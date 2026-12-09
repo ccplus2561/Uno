@@ -173,5 +173,17 @@
     <span class="toast-icon" aria-hidden="true">✦</span>
     <span id="toast-message"></span>
   </div>
+  <script>
+    // 電腦版：依視窗大小等比放大介面，維持一頁不捲動
+    (function () {
+      var mq = window.matchMedia("(min-width: 981px)");
+      function fit() {
+        var z = mq.matches ? Math.min(2, Math.max(1, Math.min(innerWidth / 1440, innerHeight / 800))) : 1;
+        document.documentElement.style.setProperty("--ui-zoom", z.toFixed(3));
+      }
+      fit();
+      addEventListener("resize", fit);
+    })();
+  </script>
 </body>
 </html>
