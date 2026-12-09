@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#15182b">
+  <meta name="description" content="和朋友一起加入 UNO Party 多人派對大廳。">
+  <title>UNO Party｜多人派對大廳</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="audio.js" defer></script>
+  <script src="game.js" defer></script>
+</head>
+<body>
+  <div class="ambient ambient-one" aria-hidden="true"></div>
+  <div class="ambient ambient-two" aria-hidden="true"></div>
+
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#top" aria-label="UNO Party 首頁">
+        <span class="brand-mark" aria-hidden="true"><b>U</b><i>N</i><b>O</b></span>
+        <span class="brand-copy"><strong>PARTY</strong><small>PLAY TOGETHER</small></span>
+      </a>
+
+      <nav class="top-nav" aria-label="主要導覽">
+        <a class="nav-link is-current" href="#top">遊戲大廳</a>
+        <a class="nav-link" href="#rooms">公開房間</a>
+        <button class="nav-link nav-button" type="button" data-open-modal="join">輸入房間代碼</button>
+      </nav>
+
+      <div class="top-actions">
+        <button class="icon-button audio-toggle" type="button" data-audio="sfx" aria-label="開啟音效" aria-pressed="true" title="音效開關">
+          <span class="audio-icon" aria-hidden="true">♫</span>
+          <span class="audio-label">音效開啟</span>
+        </button>
+        <div class="profile-chip" aria-label="目前玩家：訪客">
+          <span class="profile-avatar" aria-hidden="true">玩</span>
+          <span class="profile-name">訪客玩家</span>
+          <span class="profile-dot" aria-hidden="true"></span>
+        </div>
+      </div>
+    </header>
+
+    <main id="top">
+      <section class="hero-section" aria-labelledby="hero-title">
+        <div class="hero-copy">
+          <div class="eyebrow"><span class="eyebrow-dot"></span> MULTIPLAYER LOBBY <span class="eyebrow-line"></span> <span class="eyebrow-note">派對準備就緒</span></div>
+          <h1 id="hero-title">好友集合，<br><span>出牌吧！</span></h1>
+          <p class="hero-description">找個房間加入戰局，或開一場專屬派對。<br class="desktop-break">最後一張牌，記得大喊 UNO！</p>
+
+          <div class="hero-actions">
+            <button class="button button-primary" type="button" data-open-modal="create">
+              <span class="button-plus" aria-hidden="true">＋</span>
+              <span>創建房間</span>
+              <span class="button-arrow" aria-hidden="true">↗</span>
+            </button>
+            <button class="button button-secondary" type="button" data-open-modal="join">
+              <span class="join-symbol" aria-hidden="true">⌕</span>
+              <span>加入房間</span>
+            </button>
+          </div>
+
+          <div class="hero-metrics" aria-label="遊戲資訊">
+            <div class="metric-item"><span class="metric-icon metric-red">♟</span><span><strong>2–10</strong><small>同場玩家</small></span></div>
+            <span class="metric-divider" aria-hidden="true"></span>
+            <div class="metric-item"><span class="metric-icon metric-yellow">⚡</span><span><strong>快節奏</strong><small>派對對戰</small></span></div>
+            <span class="metric-divider" aria-hidden="true"></span>
+            <div class="metric-item"><span class="metric-icon metric-green">✦</span><span><strong>好友同樂</strong><small>隨時開局</small></span></div>
+          </div>
+        </div>
+
+        <div class="hero-art" aria-label="UNO 彩色卡牌展示">
+          <div class="art-halo art-halo-back"></div>
+          <div class="art-halo art-halo-front"></div>
+          <div class="orbit orbit-one"></div>
+          <div class="orbit orbit-two"></div>
+          <span class="spark spark-one" aria-hidden="true">✦</span>
+          <span class="spark spark-two" aria-hidden="true">✧</span>
+          <span class="spark spark-three" aria-hidden="true">✦</span>
+          <div class="floating-label label-top"><span class="label-dot"></span> YOUR TABLE IS WAITING</div>
+          <div class="card-stack" aria-hidden="true">
+            <img class="showcase-card showcase-card-back" src="assets/card_back.svg" alt="">
+            <img class="showcase-card showcase-card-yellow" src="assets/num7_yellow.svg" alt="">
+            <img class="showcase-card showcase-card-blue" src="assets/reverse_blue.svg" alt="">
+            <img class="showcase-card showcase-card-red" src="assets/plus2_red.svg" alt="">
+          </div>
+          <div class="floating-label label-bottom"><span class="mini-card-dots"><i></i><i></i><i></i><i></i></span><span>READY · SET · UNO!</span></div>
+          <div class="art-sticker sticker-left">+2</div>
+          <div class="art-sticker sticker-right">UNO!</div>
+        </div>
+      </section>
+
+      <section class="lobby-content" id="rooms" aria-label="房間大廳">
+        <div class="rooms-column">
+          <div class="section-heading">
+            <div>
+              <div class="section-kicker">FIND YOUR GAME</div>
+              <h2>正在等你的房間 <span class="heading-count" id="room-count">03</span></h2>
+            </div>
+            <span class="room-heading-note"><span class="live-dot"></span> 公開房間展示</span>
+          </div>
+          <div class="room-list" id="room-list" aria-live="polite"></div>
+          <div class="room-footnote"><span class="footnote-icon">ⓘ</span> 目前為介面展示模式，房間資料只會暫存在此頁面。</div>
+        </div>
+
+        <aside class="quick-join-panel" aria-labelledby="quick-join-title">
+          <div class="quick-panel-top">
+            <span class="quick-panel-icon" aria-hidden="true">⌁</span>
+            <span class="quick-panel-tag">GOT AN INVITE?</span>
+          </div>
+          <h3 id="quick-join-title">朋友傳來<br>房間代碼了嗎？</h3>
+          <p>輸入 6 位房間代碼，<br>立即前往好友的牌桌。</p>
+          <form class="quick-join-form" id="quick-join-form">
+            <label class="visually-hidden" for="quick-room-code">房間代碼</label>
+            <input id="quick-room-code" name="roomCode" type="text" inputmode="text" maxlength="6" placeholder="輸入 6 位代碼" autocomplete="off" required>
+            <button class="quick-join-submit" type="submit" aria-label="使用代碼加入房間">→</button>
+          </form>
+          <div class="quick-panel-divider"></div>
+          <div class="quick-panel-bottom"><span class="lock-icon" aria-hidden="true">⌑</span> 私人房間也能使用代碼加入</div>
+          <div class="panel-decoration" aria-hidden="true"><span></span><span></span><span></span></div>
+        </aside>
+      </section>
+
+      <footer class="page-footer">
+        <span>UNO PARTY <i>©</i> 2026</span>
+        <span class="footer-center">一場好玩的派對，從第一張牌開始。</span>
+        <span class="footer-status"><i></i> LOBBY PREVIEW</span>
+      </footer>
+    </main>
+  </div>
+
+  <div class="modal-backdrop" id="modal-backdrop" hidden>
+    <section class="modal-card" id="create-modal" role="dialog" aria-modal="true" aria-labelledby="create-modal-title" hidden>
+      <button class="modal-close" type="button" data-close-modal aria-label="關閉視窗">×</button>
+      <div class="modal-eyebrow"><span></span> CREATE A ROOM</div>
+      <h2 id="create-modal-title">開一場自己的派對</h2>
+      <p class="modal-intro">設定房間資訊，邀請好友一起加入。</p>
+      <form id="create-room-form" class="modal-form">
+        <label class="field-label" for="create-player-name">你的暱稱</label>
+        <input class="text-field" id="create-player-name" name="playerName" type="text" maxlength="16" placeholder="輸入暱稱" autocomplete="nickname" required>
+
+        <label class="field-label" for="create-room-name">房間名稱</label>
+        <input class="text-field" id="create-room-name" name="roomName" type="text" maxlength="20" placeholder="例如：今晚不准放水" required>
+
+        <div class="field-row">
+          <div class="field-group">
+            <label class="field-label" for="create-max-players">玩家人數</label>
+            <select class="text-field select-field" id="create-max-players" name="maxPlayers">
+              <option value="4">4 位玩家</option>
+              <option value="6" selected>6 位玩家</option>
+              <option value="8">8 位玩家</option>
+              <option value="10">10 位玩家</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="create-room-visibility">房間類型</label>
+            <select class="text-field select-field" id="create-room-visibility" name="visibility">
+              <option value="public" selected>公開房間</option>
+              <option value="private">私人房間</option>
+            </select>
+          </div>
+        </div>
+
+        <button class="button button-primary modal-submit" type="submit"><span>建立房間</span><span class="button-arrow">↗</span></button>
+        <div class="modal-note"><span>✦</span> 建立後會產生專屬房間代碼。</div>
+      </form>
+    </section>
+
+    <section class="modal-card join-modal-card" id="join-modal" role="dialog" aria-modal="true" aria-labelledby="join-modal-title" hidden>
+      <button class="modal-close" type="button" data-close-modal aria-label="關閉視窗">×</button>
+      <div class="modal-eyebrow join-eyebrow"><span></span> JOIN THE PARTY</div>
+      <h2 id="join-modal-title">加入好友的房間</h2>
+      <p class="modal-intro">輸入邀請代碼，看看誰已經準備好出牌。</p>
+      <form id="join-room-form" class="modal-form">
+        <label class="field-label" for="join-player-name">你的暱稱</label>
+        <input class="text-field" id="join-player-name" name="playerName" type="text" maxlength="16" placeholder="輸入暱稱" autocomplete="nickname" required>
+        <label class="field-label" for="join-room-code">房間代碼</label>
+        <input class="text-field code-field" id="join-room-code" name="roomCode" type="text" maxlength="6" placeholder="例如：UNO728" autocomplete="off" required>
+        <button class="button button-primary join-submit" type="submit"><span>加入房間</span><span class="button-arrow">↗</span></button>
+        <div class="modal-note"><span>✦</span> 代碼不區分大小寫。</div>
+      </form>
+    </section>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden>
+    <span class="toast-icon" aria-hidden="true">✦</span>
+    <span id="toast-message"></span>
+  </div>
+</body>
+</html>

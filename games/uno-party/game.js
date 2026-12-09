@@ -1,0 +1,593 @@
+(() => {
+  "use strict";
+
+  // ================================
+  // 設定常數
+  // ================================
+  const GAME_ID = "uno-party";
+  const STORAGE_KEY = `${GAME_ID}:lobby-preferences:v1`;
+  const DEFAULT_PLAYER_NAME = "派對玩家";
+  const ROOM_CODE_LENGTH = 6;
+  const ROOM_CODE_CHARACTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+  const ROOM_VISIBILITY = Object.freeze({
+    public: { label: "公開房間", badgeClass: "", icon: "globe" },
+    private: { label: "私人房間", badgeClass: "private", icon: "lock" }
+  });
+
+  const ROOM_THEMES = Object.freeze([
+    { name: "red", art: "assets/plus2_red.svg" },
+    { name: "teal", art: "assets/reverse_blue.svg" },
+    { name: "yellow", art: "assets/num7_yellow.svg" },
+    { name: "green", art: "assets/skip_green.svg" }
+  ]);
+
+  const DEFAULT_ROOMS = Object.freeze([
+    {
+      id: "demo-room-01",
+      name: "今晚不准放水",
+      code: "UNO728",
+      host: "小紅",
+      players: 3,
+      maxPlayers: 6,
+      visibility: "public",
+      themeIndex: 0
+    },
+    {
+      id: "demo-room-02",
+      name: "下班來一局！",
+      code: "PLAY52",
+      host: "阿藍",
+      players: 2,
+      maxPlayers: 4,
+      visibility: "public",
+      themeIndex: 1
+    },
+    {
+      id: "demo-room-03",
+      name: "週末好友俱樂部",
+      code: "PARTY8",
+      host: "綠茶",
+      players: 5,
+      maxPlayers: 8,
+      visibility: "private",
+      themeIndex: 2
+    }
+  ]);
+
+  // ================================
+  // DOM
+  // ================================
+  const $ = id => document.getElementById(id);
+
+  const dom = {
+    roomList: $("room-list"),
+    roomCount: $("room-count"),
+    modalBackdrop: $("modal-backdrop"),
+    createModal: $("create-modal"),
+    joinModal: $("join-modal"),
+    createRoomForm: $("create-room-form"),
+    joinRoomForm: $("join-room-form"),
+    createPlayerName: $("create-player-name"),
+    joinPlayerName: $("join-player-name"),
+    joinRoomCode: $("join-room-code"),
+    quickJoinForm: $("quick-join-form"),
+    quickRoomCode: $("quick-room-code"),
+    audioButton: document.querySelector('[data-audio="sfx"]'),
+    toast: $("toast"),
+    toastMessage: $("toast-message")
+  };
+
+  // ================================
+  // 狀態
+  // ================================
+  const state = {
+    rooms: [],
+    activeModal: null,
+    playerName: DEFAULT_PLAYER_NAME,
+    sfxEnabled: true,
+    hostAudioMuted: false,
+    hostSfxEnabled: true,
+    isPaused: false,
+    toastTimer: null
+  };
+
+  const sound = new Proxy({}, {
+    get(target, methodName) {
+      return (...args) => {
+        try {
+          const audioApi = window.GameAudio;
+          const method = audioApi && audioApi[methodName];
+
+          if (typeof method === "function") {
+            return method.apply(audioApi, args);
+          }
+        } catch (error) {
+          return undefined;
+        }
+
+        return undefined;
+      };
+    }
+  });
+
+  // ================================
+  // 本機儲存
+  // ================================
+  function loadPreferences() {
+    try {
+      const rawPreferences = window.localStorage.getItem(STORAGE_KEY);
+
+      if (!rawPreferences) {
+        return {};
+      }
+
+      const preferences = JSON.parse(rawPreferences);
+      return preferences && typeof preferences === "object" ? preferences : {};
+    } catch (error) {
+      return {};
+    }
+  }
+
+  function savePreferences() {
+    try {
+      const preferences = {
+        playerName: state.playerName,
+        sfxEnabled: state.sfxEnabled
+      };
+
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(preferences));
+    } catch (error) {
+      // Private browsing or storage restrictions should not affect the lobby.
+    }
+  }
+
+  function savePlayerName(name) {
+    const normalizedName = String(name || "").trim().slice(0, 16);
+    state.playerName = normalizedName || DEFAULT_PLAYER_NAME;
+    savePreferences();
+  }
+
+  // ================================
+  // 大廳整合
+  // ================================
+  function getMiniHubPreferences() {
+    if (window.parent === window) {
+      return null;
+    }
+
+    try {
+      const preferenceReader = window.parent.MiniHubPrefs;
+
+      if (typeof preferenceReader !== "function") {
+        return null;
+      }
+
+      const preferences = preferenceReader();
+      return preferences && typeof preferences === "object" ? preferences : null;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function syncAudioPreferences() {
+    const hostPreferences = getMiniHubPreferences();
+    state.hostAudioMuted = Boolean(hostPreferences && hostPreferences.mute);
+    state.hostSfxEnabled = !hostPreferences || hostPreferences.sfx !== false;
+
+    const audioAllowed = state.sfxEnabled && !state.hostAudioMuted && state.hostSfxEnabled;
+    sound.setEnabled(audioAllowed);
+    updateAudioButton(audioAllowed);
+  }
+
+  function pause() {
+    state.isPaused = true;
+    document.body.classList.add("is-paused");
+    closeModal(false);
+  }
+
+  window.MiniHubPause = pause;
+
+  // ================================
+  // HUD
+  // ================================
+  function updateRoomCount() {
+    const count = String(state.rooms.length).padStart(2, "0");
+    dom.roomCount.textContent = count;
+  }
+
+  function updateAudioButton(isEnabled) {
+    if (!dom.audioButton) {
+      return;
+    }
+
+    dom.audioButton.setAttribute("aria-pressed", String(isEnabled));
+    dom.audioButton.setAttribute("aria-label", isEnabled ? "關閉音效" : "開啟音效");
+    dom.audioButton.title = isEnabled ? "關閉音效" : "開啟音效";
+
+    const label = dom.audioButton.querySelector(".audio-label");
+
+    if (label) {
+      label.textContent = isEnabled ? "音效開啟" : "音效關閉";
+    }
+  }
+
+  function showToast(message, type = "success") {
+    if (state.toastTimer) {
+      window.clearTimeout(state.toastTimer);
+    }
+
+    dom.toastMessage.textContent = message;
+    dom.toast.dataset.type = type;
+    dom.toast.hidden = false;
+    state.toastTimer = window.setTimeout(() => {
+      dom.toast.hidden = true;
+      state.toastTimer = null;
+    }, 3600);
+  }
+
+  // ================================
+  // 遊戲流程（目前為大廳介面展示）
+  // ================================
+  function createRoomCode() {
+    let code = "";
+
+    for (let index = 0; index < ROOM_CODE_LENGTH; index += 1) {
+      const randomIndex = Math.floor(Math.random() * ROOM_CODE_CHARACTERS.length);
+      code += ROOM_CODE_CHARACTERS[randomIndex];
+    }
+
+    return code;
+  }
+
+  function getUniqueRoomCode() {
+    let code = createRoomCode();
+
+    while (state.rooms.some(room => room.code === code)) {
+      code = createRoomCode();
+    }
+
+    return code;
+  }
+
+  function createRoom(form) {
+    if (state.isPaused) {
+      return;
+    }
+
+    const formData = new FormData(form);
+    const playerName = String(formData.get("playerName") || "").trim();
+    const roomName = String(formData.get("roomName") || "").trim();
+    const maxPlayers = Number(formData.get("maxPlayers"));
+    const visibility = ROOM_VISIBILITY[formData.get("visibility")] ? formData.get("visibility") : "public";
+
+    if (!playerName || !roomName || !Number.isFinite(maxPlayers)) {
+      showToast("請先填寫暱稱與房間名稱。", "error");
+      sound.error();
+      return;
+    }
+
+    savePlayerName(playerName);
+
+    const room = {
+      id: `local-room-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      name: roomName,
+      code: getUniqueRoomCode(),
+      host: state.playerName,
+      players: 1,
+      maxPlayers,
+      visibility,
+      themeIndex: state.rooms.length % ROOM_THEMES.length
+    };
+
+    state.rooms.unshift(room);
+    renderRooms();
+    closeModal(false);
+    dom.createRoomForm.reset();
+    dom.createPlayerName.value = state.playerName;
+    showToast(`房間已建立！展示代碼：${room.code}。目前尚未連接多人伺服器。`);
+    sound.success();
+  }
+
+  function findRoomByCode(code) {
+    return state.rooms.find(room => room.code === code) || null;
+  }
+
+  function joinRoom(code, playerName) {
+    if (state.isPaused) {
+      return;
+    }
+
+    const normalizedCode = String(code || "").trim().toUpperCase();
+    const normalizedName = String(playerName || "").trim();
+
+    if (!normalizedCode || !normalizedName) {
+      showToast("請輸入暱稱與房間代碼。", "error");
+      sound.error();
+      return;
+    }
+
+    savePlayerName(normalizedName);
+    const room = findRoomByCode(normalizedCode);
+
+    if (!room) {
+      showToast("目前展示清單中找不到這組代碼，請確認後再試一次。", "error");
+      sound.error();
+      return;
+    }
+
+    if (room.players >= room.maxPlayers) {
+      showToast("這個房間已滿，試試其他房間吧。", "error");
+      sound.error();
+      return;
+    }
+
+    closeModal(false);
+    showToast(`找到「${room.name}」了！多人連線功能尚未開放，這裡先展示加入流程。`);
+    sound.success();
+  }
+
+  function openModal(modalName, roomCode = "") {
+    if (state.isPaused) {
+      return;
+    }
+
+    state.activeModal = modalName;
+    dom.modalBackdrop.hidden = false;
+    dom.createModal.hidden = modalName !== "create";
+    dom.joinModal.hidden = modalName !== "join";
+
+    if (modalName === "create") {
+      dom.createPlayerName.value = state.playerName;
+      dom.createRoomForm.querySelector("#create-room-name").value = "";
+    }
+
+    if (modalName === "join") {
+      dom.joinPlayerName.value = state.playerName;
+      dom.joinRoomCode.value = roomCode;
+    }
+
+    sound.open();
+  }
+
+  function closeModal(playSound = true) {
+    if (!state.activeModal) {
+      return;
+    }
+
+    state.activeModal = null;
+    dom.modalBackdrop.hidden = true;
+    dom.createModal.hidden = true;
+    dom.joinModal.hidden = true;
+
+    if (playSound) {
+      sound.close();
+    }
+  }
+
+  function pauseLobby() {
+    pause();
+  }
+
+  // ================================
+  // 繪製
+  // ================================
+  function makeElement(tagName, className, text) {
+    const element = document.createElement(tagName);
+
+    if (className) {
+      element.className = className;
+    }
+
+    if (typeof text === "string") {
+      element.textContent = text;
+    }
+
+    return element;
+  }
+
+  function createRoomArt(room, theme) {
+    const wrapper = makeElement("div", `room-art ${theme.name}`);
+    const image = document.createElement("img");
+    image.src = theme.art;
+    image.alt = "";
+    image.loading = "lazy";
+    wrapper.append(image);
+    return wrapper;
+  }
+
+  function createRoomMeta(room) {
+    const meta = makeElement("div", "room-meta");
+    const players = makeElement("span", "", `♟ ${room.players}/${room.maxPlayers} 人`);
+    const host = makeElement("span", "", `房主 ${room.host}`);
+
+    meta.append(players, host);
+    return meta;
+  }
+
+  function createPlayerPips(room) {
+    const wrapper = makeElement("div", "room-players");
+    const visiblePlayers = Math.min(room.players, 3);
+
+    for (let index = 0; index < visiblePlayers; index += 1) {
+      wrapper.append(makeElement("span", "player-pip", String(index + 1)));
+    }
+
+    if (room.players > visiblePlayers) {
+      wrapper.append(makeElement("span", "player-pip more", `+${room.players - visiblePlayers}`));
+    }
+
+    return wrapper;
+  }
+
+  function createRoomCard(room, index) {
+    const theme = ROOM_THEMES[room.themeIndex % ROOM_THEMES.length];
+    const visibility = ROOM_VISIBILITY[room.visibility] || ROOM_VISIBILITY.public;
+    const card = makeElement("article", "room-card");
+    const info = makeElement("div", "room-info");
+    const nameLine = makeElement("div", "room-name-line");
+    const name = makeElement("strong", "room-name", room.name);
+    const badge = makeElement("span", `room-badge ${visibility.badgeClass}`, visibility.label);
+    const button = makeElement("button", "room-join-button", "加入房間");
+
+    card.dataset.roomId = room.id;
+    nameLine.append(name, badge);
+    info.append(nameLine, createRoomMeta(room));
+    button.type = "button";
+    button.dataset.joinCode = room.code;
+    button.disabled = room.players >= room.maxPlayers;
+    button.setAttribute("aria-label", `加入房間 ${room.name}`);
+
+    card.append(createRoomArt(room, theme), info, createPlayerPips(room), button);
+    return card;
+  }
+
+  function renderRooms() {
+    dom.roomList.replaceChildren();
+
+    if (state.rooms.length === 0) {
+      dom.roomList.append(makeElement("div", "empty-rooms", "目前沒有可加入的房間，創建一間邀請好友吧！"));
+    } else {
+      state.rooms.forEach((room, index) => {
+        dom.roomList.append(createRoomCard(room, index));
+      });
+    }
+
+    updateRoomCount();
+  }
+
+  // ================================
+  // 輸入
+  // ================================
+  function handleOpenModalClick(event) {
+    const trigger = event.target.closest("[data-open-modal]");
+
+    if (!trigger) {
+      return false;
+    }
+
+    event.preventDefault();
+    openModal(trigger.dataset.openModal);
+    sound.tap();
+    return true;
+  }
+
+  function handleCloseModalClick(event) {
+    const trigger = event.target.closest("[data-close-modal]");
+
+    if (!trigger) {
+      return false;
+    }
+
+    closeModal();
+    return true;
+  }
+
+  function handleRoomJoinClick(event) {
+    const trigger = event.target.closest("[data-join-code]");
+
+    if (!trigger) {
+      return false;
+    }
+
+    openModal("join", trigger.dataset.joinCode);
+    return true;
+  }
+
+  function handleAudioClick(event) {
+    const trigger = event.target.closest('[data-audio="sfx"]');
+
+    if (!trigger) {
+      return false;
+    }
+
+    state.sfxEnabled = !state.sfxEnabled;
+    savePreferences();
+    syncAudioPreferences();
+
+    if (state.sfxEnabled) {
+      sound.tap();
+    }
+
+    return true;
+  }
+
+  function handleDocumentClick(event) {
+    if (handleOpenModalClick(event)) {
+      return;
+    }
+
+    if (handleCloseModalClick(event)) {
+      return;
+    }
+
+    if (handleRoomJoinClick(event)) {
+      return;
+    }
+
+    handleAudioClick(event);
+
+    if (event.target === dom.modalBackdrop) {
+      closeModal();
+    }
+  }
+
+  function handleCreateFormSubmit(event) {
+    event.preventDefault();
+    createRoom(event.currentTarget);
+  }
+
+  function handleJoinFormSubmit(event) {
+    event.preventDefault();
+    joinRoom(dom.joinRoomCode.value, dom.joinPlayerName.value);
+  }
+
+  function handleQuickJoinSubmit(event) {
+    event.preventDefault();
+    const code = dom.quickRoomCode.value.trim().toUpperCase();
+    openModal("join", code);
+    dom.quickRoomCode.value = "";
+  }
+
+  function normalizeRoomCodeInput(event) {
+    const input = event.currentTarget;
+    input.value = input.value.toUpperCase().replace(/\s+/g, "").slice(0, ROOM_CODE_LENGTH);
+  }
+
+  function handleKeyboardInput(event) {
+    if (event.key === "Escape") {
+      closeModal();
+    }
+  }
+
+  function attachInputHandlers() {
+    document.addEventListener("click", handleDocumentClick);
+    document.addEventListener("keydown", handleKeyboardInput);
+    dom.createRoomForm.addEventListener("submit", handleCreateFormSubmit);
+    dom.joinRoomForm.addEventListener("submit", handleJoinFormSubmit);
+    dom.quickJoinForm.addEventListener("submit", handleQuickJoinSubmit);
+    dom.joinRoomCode.addEventListener("input", normalizeRoomCodeInput);
+    dom.quickRoomCode.addEventListener("input", normalizeRoomCodeInput);
+    window.addEventListener("pagehide", savePreferences);
+  }
+
+  // ================================
+  // 啟動
+  // ================================
+  function initialize() {
+    const savedPreferences = loadPreferences();
+    const savedName = typeof savedPreferences.playerName === "string" ? savedPreferences.playerName : "";
+
+    state.playerName = savedName.trim().slice(0, 16) || DEFAULT_PLAYER_NAME;
+    state.sfxEnabled = savedPreferences.sfxEnabled !== false;
+    state.rooms = DEFAULT_ROOMS.map(room => ({ ...room }));
+
+    attachInputHandlers();
+    renderRooms();
+    syncAudioPreferences();
+    dom.createPlayerName.value = state.playerName;
+    dom.joinPlayerName.value = state.playerName;
+  }
+
+  initialize();
+})();
