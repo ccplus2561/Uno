@@ -22,8 +22,8 @@
       </a>
 
       <nav class="top-nav" aria-label="主要導覽">
-        <a class="nav-link is-current" href="#top">遊戲大廳</a>
-        <a class="nav-link" href="#rooms">公開房間</a>
+        <button class="nav-link is-current" type="button" data-show-home>遊戲大廳</button>
+        <button class="nav-link nav-button" type="button" data-show-rooms>公開房間</button>
         <button class="nav-link nav-button" type="button" data-open-modal="join">輸入房間代碼</button>
       </nav>
 
@@ -32,20 +32,13 @@
           <span class="audio-icon" aria-hidden="true">♫</span>
           <span class="audio-label">音效開啟</span>
         </button>
-        <div class="profile-chip" aria-label="目前玩家：訪客">
-          <span class="profile-avatar" aria-hidden="true">玩</span>
-          <span class="profile-name">訪客玩家</span>
-          <span class="profile-dot" aria-hidden="true"></span>
-        </div>
       </div>
     </header>
 
     <main id="top">
       <section class="hero-section" aria-labelledby="hero-title">
         <div class="hero-copy">
-          <div class="eyebrow"><span class="eyebrow-dot"></span> MULTIPLAYER LOBBY <span class="eyebrow-line"></span> <span class="eyebrow-note">派對準備就緒</span></div>
           <h1 id="hero-title">好友集合，<br><span>出牌吧！</span></h1>
-          <p class="hero-description">找個房間加入戰局，或開一場專屬派對。<br class="desktop-break">最後一張牌，記得大喊 UNO！</p>
 
           <div class="hero-actions">
             <button class="button button-primary" type="button" data-open-modal="create">
@@ -53,7 +46,7 @@
               <span>創建房間</span>
               <span class="button-arrow" aria-hidden="true">↗</span>
             </button>
-            <button class="button button-secondary" type="button" data-open-modal="join">
+            <button class="button button-secondary" type="button" data-show-rooms>
               <span class="join-symbol" aria-hidden="true">⌕</span>
               <span>加入房間</span>
             </button>
@@ -61,8 +54,6 @@
 
           <div class="hero-metrics" aria-label="遊戲資訊">
             <div class="metric-item"><span class="metric-icon metric-red">♟</span><span><strong>2–10</strong><small>同場玩家</small></span></div>
-            <span class="metric-divider" aria-hidden="true"></span>
-            <div class="metric-item"><span class="metric-icon metric-yellow">⚡</span><span><strong>快節奏</strong><small>派對對戰</small></span></div>
             <span class="metric-divider" aria-hidden="true"></span>
             <div class="metric-item"><span class="metric-icon metric-green">✦</span><span><strong>好友同樂</strong><small>隨時開局</small></span></div>
           </div>
@@ -76,15 +67,12 @@
           <span class="spark spark-one" aria-hidden="true">✦</span>
           <span class="spark spark-two" aria-hidden="true">✧</span>
           <span class="spark spark-three" aria-hidden="true">✦</span>
-          <div class="floating-label label-top"><span class="label-dot"></span> YOUR TABLE IS WAITING</div>
           <div class="card-stack" aria-hidden="true">
             <img class="showcase-card showcase-card-back" src="assets/card_back.svg" alt="">
             <img class="showcase-card showcase-card-yellow" src="assets/num7_yellow.svg" alt="">
             <img class="showcase-card showcase-card-blue" src="assets/reverse_blue.svg" alt="">
             <img class="showcase-card showcase-card-red" src="assets/plus2_red.svg" alt="">
           </div>
-          <div class="floating-label label-bottom"><span class="mini-card-dots"><i></i><i></i><i></i><i></i></span><span>READY · SET · UNO!</span></div>
-          <div class="art-sticker sticker-left">+2</div>
           <div class="art-sticker sticker-right">UNO!</div>
         </div>
       </section>
@@ -92,23 +80,23 @@
       <section class="lobby-content" id="rooms" aria-label="房間大廳">
         <div class="rooms-column">
           <div class="section-heading">
-            <div>
-              <div class="section-kicker">FIND YOUR GAME</div>
-              <h2>正在等你的房間 <span class="heading-count" id="room-count">03</span></h2>
+            <div class="section-title-group">
+              <h2>所有房間 <span class="heading-count" id="room-count">03</span></h2>
             </div>
-            <span class="room-heading-note"><span class="live-dot"></span> 公開房間展示</span>
+            <div class="room-tools">
+              <label class="room-search" for="room-search-input">
+                <span aria-hidden="true">⌕</span>
+                <input id="room-search-input" type="search" placeholder="搜尋房間名稱或代碼" autocomplete="off">
+              </label>
+              <button class="room-back-button" type="button" data-show-home>← 返回大廳</button>
+            </div>
           </div>
           <div class="room-list" id="room-list" aria-live="polite"></div>
           <div class="room-footnote"><span class="footnote-icon">ⓘ</span> 目前為介面展示模式，房間資料只會暫存在此頁面。</div>
         </div>
 
         <aside class="quick-join-panel" aria-labelledby="quick-join-title">
-          <div class="quick-panel-top">
-            <span class="quick-panel-icon" aria-hidden="true">⌁</span>
-            <span class="quick-panel-tag">GOT AN INVITE?</span>
-          </div>
           <h3 id="quick-join-title">朋友傳來<br>房間代碼了嗎？</h3>
-          <p>輸入 6 位房間代碼，<br>立即前往好友的牌桌。</p>
           <form class="quick-join-form" id="quick-join-form">
             <label class="visually-hidden" for="quick-room-code">房間代碼</label>
             <input id="quick-room-code" name="roomCode" type="text" inputmode="text" maxlength="6" placeholder="輸入 6 位代碼" autocomplete="off" required>

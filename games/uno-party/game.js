@@ -63,6 +63,10 @@
   const dom = {
     roomList: $("room-list"),
     roomCount: $("room-count"),
+    roomSearch: $("room-search-input"),
+    lobbyContent: document.querySelector(".lobby-content"),
+    homeNav: document.querySelector("[data-show-home].top-nav, .top-nav [data-show-home]"),
+    roomsNav: document.querySelector(".top-nav [data-show-rooms]"),
     modalBackdrop: $("modal-backdrop"),
     createModal: $("create-modal"),
     joinModal: $("join-modal"),
@@ -83,6 +87,8 @@
   // ================================
   const state = {
     rooms: [],
+    roomQuery: "",
+    currentView: "home",
     activeModal: null,
     playerName: DEFAULT_PLAYER_NAME,
     sfxEnabled: true,
@@ -191,9 +197,42 @@
   // ================================
   // HUD
   // ================================
-  function updateRoomCount() {
-    const count = String(state.rooms.length).padStart(2, "0");
-    dom.roomCount.textContent = count;
+  function updateRoomCount(count) {
+    dom.roomCount.textContent = String(count).padStart(2, "0");
+  }
+
+  function showRoomBrowser(focusSearch = true) {
+    state.currentView = "rooms";
+    document.body.classList.add("is-room-browser");
+
+    if (dom.homeNav) {
+      dom.homeNav.classList.remove("is-current");
+    }
+
+    if (dom.roomsNav) {
+      dom.roomsNav.classList.add("is-current");
+    }
+
+    dom.lobbyContent.scrollIntoView({ behavior: "smooth", block: "start" });
+
+    if (focusSearch) {
+      dom.roomSearch.focus({ preventScroll: true });
+    }
+  }
+
+  function showHome() {
+    state.currentView = "home";
+    document.body.classList.remove("is-room-browser");
+
+    if (dom.homeNav) {
+      dom.homeNav.classList.add("is-current");
+    }
+
+    if (dom.roomsNav) {
+      dom.roomsNav.classList.remove("is-current");
+    }
+
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   function updateAudioButton(isEnabled) {
@@ -283,6 +322,7 @@
     state.rooms.unshift(room);
     renderRooms();
     closeModal(false);
+    showRoomBrowser(false);
     dom.createRoomForm.reset();
     dom.createPlayerName.value = state.playerName;
     showToast(`房間已建立！展示代碼：${room.code}。目前尚未連接多人伺服器。`);
@@ -442,18 +482,35 @@
     return card;
   }
 
+  function getVisibleRooms() {
+    const query = state.roomQuery.trim().toLocaleLowerCase();
+
+    if (!query) {
+      return state.rooms;
+    }
+
+    return state.rooms.filter(room => {
+      const searchableText = `${room.name} ${room.code} ${room.host}`.toLocaleLowerCase();
+      return searchableText.includes(query);
+    });
+  }
+
   function renderRooms() {
+    const visibleRooms = getVisibleRooms();
     dom.roomList.replaceChildren();
 
-    if (state.rooms.length === 0) {
-      dom.roomList.append(makeElement("div", "empty-rooms", "目前沒有可加入的房間，創建一間邀請好友吧！"));
+    if (visibleRooms.length === 0) {
+      const message = state.rooms.length === 0
+        ? "目前沒有可加入的房間，創建一間邀請好友吧！"
+        : "找不到符合條件的房間，試試其他名稱或代碼。";
+      dom.roomList.append(makeElement("div", "empty-rooms", message));
     } else {
-      state.rooms.forEach((room, index) => {
+      visibleRooms.forEach((room, index) => {
         dom.roomList.append(createRoomCard(room, index));
       });
     }
 
-    updateRoomCount();
+    updateRoomCount(visibleRooms.length);
   }
 
   // ================================
@@ -494,6 +551,37 @@
     return true;
   }
 
+  function handleShowRoomsClick(event) {
+    const trigger = event.target.closest("[data-show-rooms]");
+
+    if (!trigger) {
+      return false;
+    }
+
+    event.preventDefault();
+    showRoomBrowser();
+    sound.tap();
+    return true;
+  }
+
+  function handleShowHomeClick(event) {
+    const trigger = event.target.closest("[data-show-home]");
+
+    if (!trigger) {
+      return false;
+    }
+
+    event.preventDefault();
+    showHome();
+    sound.tap();
+    return true;
+  }
+
+  function handleRoomSearchInput(event) {
+    state.roomQuery = event.currentTarget.value;
+    renderRooms();
+  }
+
   function handleAudioClick(event) {
     const trigger = event.target.closest('[data-audio="sfx"]');
 
@@ -513,6 +601,14 @@
   }
 
   function handleDocumentClick(event) {
+    if (handleShowRoomsClick(event)) {
+      return;
+    }
+
+    if (handleShowHomeClick(event)) {
+      return;
+    }
+
     if (handleOpenModalClick(event)) {
       return;
     }
@@ -566,6 +662,7 @@
     dom.createRoomForm.addEventListener("submit", handleCreateFormSubmit);
     dom.joinRoomForm.addEventListener("submit", handleJoinFormSubmit);
     dom.quickJoinForm.addEventListener("submit", handleQuickJoinSubmit);
+    dom.roomSearch.addEventListener("input", handleRoomSearchInput);
     dom.joinRoomCode.addEventListener("input", normalizeRoomCodeInput);
     dom.quickRoomCode.addEventListener("input", normalizeRoomCodeInput);
     window.addEventListener("pagehide", savePreferences);
