@@ -112,8 +112,13 @@
   <div class="modal-backdrop" id="modal-backdrop" hidden>
     <section class="modal-card" id="create-modal" role="dialog" aria-modal="true" aria-labelledby="create-modal-title" hidden>
       <button class="modal-close" type="button" data-close-modal aria-label="關閉視窗"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 6L18 18M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
-      <h2 id="create-modal-title">開一場自己的派對</h2>
-      <p class="modal-intro">設定房間資訊，邀請好友一起加入。</p>
+      <div class="create-head">
+        <div class="head-card red" id="create-room-card-preview" aria-hidden="true"><img id="create-room-card-image" alt=""></div>
+        <div class="create-head-text">
+          <h2 id="create-modal-title">開一場自己的派對</h2>
+          <p class="modal-intro">設定房間資訊，邀請好友一起加入。</p>
+        </div>
+      </div>
       <form id="create-room-form" class="modal-form">
         <label class="field-label" for="create-room-name">房間名稱</label>
         <input class="text-field" id="create-room-name" name="roomName" type="text" maxlength="20" placeholder="例如：今晚不准放水" required>
@@ -121,8 +126,6 @@
         <label class="field-label" for="create-room-id">房間ID</label>
         <input class="text-field code-field" id="create-room-id" name="roomId" type="text" inputmode="numeric" readonly tabindex="-1">
 
-        <label class="field-label">房間卡片 <small class="field-optional">（隨機產生，不與其他房間重複）</small></label>
-        <div class="card-preview red" id="create-room-card-preview"><img id="create-room-card-image" alt="房間卡片預覽"></div>
 
         <label class="field-label" for="create-room-password">房間密碼 <small class="field-optional">（選填，設定後為私人房間）</small></label>
         <input class="text-field" id="create-room-password" name="roomPassword" type="password" maxlength="20" placeholder="不填則為公開房間" autocomplete="new-password">

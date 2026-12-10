@@ -596,9 +596,13 @@ body:not(.is-room-browser) .page-footer { display: none; }
 }
 .room-meta .room-id { letter-spacing: .04em; }
 
-/* ===== 建立房間：隨機卡片預覽 ===== */
-.card-preview { display: grid; place-items: center; height: 104px; margin-bottom: 16px; border: 1px solid rgba(247, 240, 220, .3); border-radius: 12px; background: radial-gradient(circle at 50% 60%, rgba(226, 62, 87, .35), rgba(226, 62, 87, .08) 70%); }
-.card-preview.teal { background: radial-gradient(circle at 50% 60%, rgba(27, 133, 148, .4), rgba(27, 133, 148, .08) 70%); }
-.card-preview.yellow { background: radial-gradient(circle at 50% 60%, rgba(245, 166, 35, .35), rgba(245, 166, 35, .07) 70%); }
-.card-preview.green { background: radial-gradient(circle at 50% 60%, rgba(42, 138, 86, .38), rgba(42, 138, 86, .08) 70%); }
-.card-preview img { height: 80px; width: auto; transform: rotate(-8deg); filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .35)); }
+/* ===== 建立房間：標題左側的隨機卡片 ===== */
+.create-head { display: flex; align-items: center; gap: 18px; margin-bottom: 23px; padding-right: 40px; }
+.create-head-text { min-width: 0; }
+.create-head-text .modal-intro { margin-bottom: 0; }
+#create-modal .create-head h2 { margin: 0 0 7px; padding-right: 0; }
+.head-card { flex: 0 0 auto; display: grid; place-items: center; width: 74px; height: 100px; border-radius: 12px; background: radial-gradient(circle at 50% 60%, rgba(226, 62, 87, .35), rgba(226, 62, 87, .08) 70%); }
+.head-card.teal { background: radial-gradient(circle at 50% 60%, rgba(27, 133, 148, .4), rgba(27, 133, 148, .08) 70%); }
+.head-card.yellow { background: radial-gradient(circle at 50% 60%, rgba(245, 166, 35, .35), rgba(245, 166, 35, .07) 70%); }
+.head-card.green { background: radial-gradient(circle at 50% 60%, rgba(42, 138, 86, .38), rgba(42, 138, 86, .08) 70%); }
+.head-card img { height: 78px; width: auto; transform: rotate(-8deg); filter: drop-shadow(0 5px 8px rgba(0, 0, 0, .35)); }

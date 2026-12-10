@@ -338,7 +338,7 @@
   }
 
   function renderCreateCardPreview(card) {
-    dom.createCardPreview.className = `card-preview ${card.name}`;
+    dom.createCardPreview.className = `head-card ${card.name}`;
     dom.createCardPreviewImage.src = card.art;
   }
 
