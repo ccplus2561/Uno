@@ -216,7 +216,13 @@
       dom.roomsNav.classList.add("is-current");
     }
 
-    dom.lobbyContent.scrollIntoView({ behavior: "smooth", block: "start" });
+    // 電腦版是一頁不捲動的版面，捲動會把頂部導覽列推出畫面，所以回到頂端即可
+    if (window.matchMedia("(min-width: 981px)").matches) {
+      window.scrollTo(0, 0);
+      document.documentElement.scrollTop = 0;
+    } else {
+      dom.lobbyContent.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
 
     if (focusSearch) {
       dom.roomSearch.focus({ preventScroll: true });

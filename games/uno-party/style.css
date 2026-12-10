@@ -469,6 +469,7 @@ body:not(.is-room-browser) .page-footer { display: none; }
   .hero-actions { margin-top: 4vh; }
   .hero-metrics { margin-top: 5vh; }
   .hero-art { height: 400px; transform: scale(var(--art-scale, 1.1)); transform-origin: center; pointer-events: none; }
+  .hero-copy { justify-self: center; }
   .lobby-content { flex: 1 1 auto; min-height: 0; padding: 3vh 0; gap: 48px; grid-template-columns: minmax(0, 1fr) clamp(340px, 26vw, 440px); }
   .rooms-column { display: flex; flex-direction: column; min-height: 0; }
   .room-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-right: 6px; }
