@@ -130,16 +130,24 @@
 
     <section class="modal-card join-modal-card" id="join-modal" role="dialog" aria-modal="true" aria-labelledby="join-modal-title" hidden>
       <button class="modal-close" type="button" data-close-modal aria-label="關閉視窗"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 6L18 18M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
-      <div class="modal-eyebrow join-eyebrow"><span></span> JOIN THE PARTY</div>
       <h2 id="join-modal-title">加入好友的房間</h2>
       <p class="modal-intro">輸入邀請代碼，看看誰已經準備好出牌。</p>
       <form id="join-room-form" class="modal-form">
-        <label class="field-label" for="join-player-name">你的暱稱</label>
-        <input class="text-field" id="join-player-name" name="playerName" type="text" maxlength="16" placeholder="輸入暱稱" autocomplete="nickname" required>
         <label class="field-label" for="join-room-code">房間代碼</label>
         <input class="text-field code-field" id="join-room-code" name="roomCode" type="text" maxlength="6" placeholder="例如：UNO728" autocomplete="off" required>
         <button class="button button-primary join-submit" type="submit"><span>加入房間</span><span class="button-arrow">↗</span></button>
         <div class="modal-note"><span>✦</span> 代碼不區分大小寫。</div>
+      </form>
+    </section>
+
+    <section class="modal-card password-modal-card" id="password-modal" role="dialog" aria-modal="true" aria-labelledby="password-modal-title" hidden>
+      <button class="modal-close" type="button" data-close-modal aria-label="關閉視窗"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 6L18 18M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+      <h2 id="password-modal-title">這是私人房間</h2>
+      <p class="modal-intro" id="password-modal-intro">請輸入房間密碼才能加入。</p>
+      <form id="join-password-form" class="modal-form">
+        <label class="field-label" for="join-room-password">房間密碼</label>
+        <input class="text-field" id="join-room-password" name="roomPassword" type="password" maxlength="20" placeholder="輸入房間密碼" autocomplete="off" required>
+        <button class="button button-primary join-submit" type="submit"><span>確認加入</span><span class="button-arrow">↗</span></button>
       </form>
     </section>
   </div>

@@ -52,6 +52,7 @@
       players: 5,
       maxPlayers: 8,
       visibility: "private",
+      password: "1234",
       themeIndex: 2
     }
   ]);
@@ -76,7 +77,10 @@
     createRoomName: $("create-room-name"),
     createRoomId: $("create-room-id"),
     createRoomPassword: $("create-room-password"),
-    joinPlayerName: $("join-player-name"),
+    passwordModal: $("password-modal"),
+    passwordForm: $("join-password-form"),
+    passwordInput: $("join-room-password"),
+    passwordIntro: $("password-modal-intro"),
     joinRoomCode: $("join-room-code"),
     quickJoinForm: $("quick-join-form"),
     quickRoomCode: $("quick-room-code"),
@@ -93,6 +97,7 @@
     roomQuery: "",
     currentView: "home",
     activeModal: null,
+    pendingRoomCode: null,
     playerName: DEFAULT_PLAYER_NAME,
     sfxEnabled: true,
     hostAudioMuted: false,
@@ -346,21 +351,19 @@
     return state.rooms.find(room => room.code === code) || null;
   }
 
-  function joinRoom(code, playerName) {
+  function joinRoom(code, enteredPassword) {
     if (state.isPaused) {
       return;
     }
 
     const normalizedCode = String(code || "").trim().toUpperCase();
-    const normalizedName = String(playerName || "").trim();
 
-    if (!normalizedCode || !normalizedName) {
-      showToast("請輸入暱稱與房間代碼。", "error");
+    if (!normalizedCode) {
+      showToast("請輸入房間代碼。", "error");
       sound.error();
       return;
     }
 
-    savePlayerName(normalizedName);
     const room = findRoomByCode(normalizedCode);
 
     if (!room) {
@@ -371,6 +374,20 @@
 
     if (room.players >= room.maxPlayers) {
       showToast("這個房間已滿，試試其他房間吧。", "error");
+      sound.error();
+      return;
+    }
+
+    // 房間有密碼：彈出密碼視窗，驗證通過才加入
+    if (room.password && enteredPassword === undefined) {
+      openModal("password", room.code);
+      return;
+    }
+
+    if (room.password && String(enteredPassword).trim() !== room.password) {
+      dom.passwordInput.value = "";
+      dom.passwordInput.focus();
+      showToast("密碼錯誤，請再試一次。", "error");
       sound.error();
       return;
     }
@@ -389,6 +406,7 @@
     dom.modalBackdrop.hidden = false;
     dom.createModal.hidden = modalName !== "create";
     dom.joinModal.hidden = modalName !== "join";
+    dom.passwordModal.hidden = modalName !== "password";
 
     if (modalName === "create") {
       dom.createRoomName.value = "";
@@ -397,8 +415,15 @@
     }
 
     if (modalName === "join") {
-      dom.joinPlayerName.value = state.playerName;
       dom.joinRoomCode.value = roomCode;
+    }
+
+    if (modalName === "password") {
+      state.pendingRoomCode = roomCode;
+      dom.passwordInput.value = "";
+      const room = findRoomByCode(roomCode);
+      dom.passwordIntro.textContent = room ? `「${room.name}」需要密碼才能加入。` : "請輸入房間密碼才能加入。";
+      setTimeout(() => dom.passwordInput.focus(), 0);
     }
 
     sound.open();
@@ -410,9 +435,11 @@
     }
 
     state.activeModal = null;
+    state.pendingRoomCode = null;
     dom.modalBackdrop.hidden = true;
     dom.createModal.hidden = true;
     dom.joinModal.hidden = true;
+    dom.passwordModal.hidden = true;
 
     if (playSound) {
       sound.close();
@@ -638,7 +665,12 @@
 
   function handleJoinFormSubmit(event) {
     event.preventDefault();
-    joinRoom(dom.joinRoomCode.value, dom.joinPlayerName.value);
+    joinRoom(dom.joinRoomCode.value);
+  }
+
+  function handlePasswordFormSubmit(event) {
+    event.preventDefault();
+    joinRoom(state.pendingRoomCode, dom.passwordInput.value);
   }
 
   function handleQuickJoinSubmit(event) {
@@ -664,6 +696,7 @@
     document.addEventListener("keydown", handleKeyboardInput);
     dom.createRoomForm.addEventListener("submit", handleCreateFormSubmit);
     dom.joinRoomForm.addEventListener("submit", handleJoinFormSubmit);
+    dom.passwordForm.addEventListener("submit", handlePasswordFormSubmit);
     dom.quickJoinForm.addEventListener("submit", handleQuickJoinSubmit);
     dom.roomSearch.addEventListener("input", handleRoomSearchInput);
     dom.joinRoomCode.addEventListener("input", normalizeRoomCodeInput);
@@ -685,7 +718,6 @@
     attachInputHandlers();
     renderRooms();
     syncAudioPreferences();
-    dom.joinPlayerName.value = state.playerName;
   }
 
   initialize();
