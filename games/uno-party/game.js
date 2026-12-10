@@ -385,8 +385,22 @@
     closeModal(false);
     showRoomBrowser(false);
     dom.createRoomForm.reset();
-    showToast(`${visibility === "private" ? "私人" : "公開"}房間已建立！房間ID：${room.code}。目前尚未連接多人伺服器。`);
     sound.success();
+    enterRoom(room, true, `${visibility === "private" ? "私人" : "公開"}房間已建立！房間ID：${room.code}。`);
+  }
+
+  // 進入房間／牌桌畫面；若畫面檔案不存在則退回提示訊息
+  function enterRoom(room, isHost, fallbackMessage) {
+    if (window.UnoRoom && typeof window.UnoRoom.enter === "function") {
+      window.UnoRoom.enter(room, {
+        isHost,
+        playerName: state.playerName,
+        onLeave: () => showRoomBrowser(false)
+      });
+      return;
+    }
+
+    showToast(fallbackMessage);
   }
 
   function findRoomByCode(code) {
@@ -435,8 +449,8 @@
     }
 
     closeModal(false);
-    showToast(`找到「${room.name}」了！多人連線功能尚未開放，這裡先展示加入流程。`);
     sound.success();
+    enterRoom(room, false, `找到「${room.name}」了！多人連線功能尚未開放，這裡先展示加入流程。`);
   }
 
   function openModal(modalName, roomCode = "") {
