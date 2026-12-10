@@ -23,6 +23,23 @@
     { name: "green", art: "assets/skip_green.svg" }
   ]);
 
+  // 隨機房間卡片：所有有顏色的牌（數字、+2、迴轉、跳過）加上兩張萬用牌
+  const CARD_COLOR_THEME = Object.freeze({ red: "red", blue: "teal", yellow: "yellow", green: "green" });
+  const CARD_POOL = Object.freeze((() => {
+    const cards = [];
+    const faces = ["num0", "num1", "num2", "num3", "num4", "num5", "num6", "num7", "num8", "num9", "plus2", "reverse", "skip"];
+
+    Object.keys(CARD_COLOR_THEME).forEach(color => {
+      faces.forEach(face => {
+        cards.push({ name: CARD_COLOR_THEME[color], art: `assets/${face}_${color}.svg` });
+      });
+    });
+
+    cards.push({ name: "red", art: "assets/wild.svg" });
+    cards.push({ name: "teal", art: "assets/wild_draw4.svg" });
+    return cards;
+  })());
+
   const DEFAULT_ROOMS = Object.freeze([
     {
       id: "demo-room-01",
@@ -77,6 +94,8 @@
     createRoomName: $("create-room-name"),
     createRoomId: $("create-room-id"),
     createRoomPassword: $("create-room-password"),
+    createCardPreview: $("create-room-card-preview"),
+    createCardPreviewImage: $("create-room-card-image"),
     passwordModal: $("password-modal"),
     passwordForm: $("join-password-form"),
     passwordInput: $("join-room-password"),
@@ -98,6 +117,7 @@
     currentView: "home",
     activeModal: null,
     pendingRoomCode: null,
+    pendingCard: null,
     playerName: DEFAULT_PLAYER_NAME,
     sfxEnabled: true,
     hostAudioMuted: false,
@@ -303,6 +323,25 @@
     return code;
   }
 
+  function getRoomTheme(room) {
+    return room.theme || ROOM_THEMES[room.themeIndex % ROOM_THEMES.length];
+  }
+
+  function isCardUsed(card) {
+    return state.rooms.some(room => getRoomTheme(room).art === card.art);
+  }
+
+  function getUniqueRoomCard() {
+    const available = CARD_POOL.filter(card => !isCardUsed(card));
+    const pool = available.length > 0 ? available : CARD_POOL;
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+
+  function renderCreateCardPreview(card) {
+    dom.createCardPreview.className = `card-preview ${card.name}`;
+    dom.createCardPreviewImage.src = card.art;
+  }
+
   function createRoom(form) {
     if (state.isPaused) {
       return;
@@ -323,6 +362,9 @@
       code = getUniqueRoomCode();
     }
 
+    // 卡片若在開啟視窗後被其他房間佔用，重新抽一張不重複的
+    const card = state.pendingCard && !isCardUsed(state.pendingCard) ? state.pendingCard : getUniqueRoomCard();
+
     // 有密碼＝私人房間，沒有密碼＝公開房間
     const visibility = password ? "private" : "public";
 
@@ -335,7 +377,7 @@
       maxPlayers: DEFAULT_MAX_PLAYERS,
       visibility,
       password,
-      themeIndex: state.rooms.length % ROOM_THEMES.length
+      theme: card
     };
 
     state.rooms.unshift(room);
@@ -412,6 +454,8 @@
       dom.createRoomName.value = "";
       dom.createRoomPassword.value = "";
       dom.createRoomId.value = getUniqueRoomCode();
+      state.pendingCard = getUniqueRoomCard();
+      renderCreateCardPreview(state.pendingCard);
     }
 
     if (modalName === "join") {
@@ -436,6 +480,7 @@
 
     state.activeModal = null;
     state.pendingRoomCode = null;
+    state.pendingCard = null;
     dom.modalBackdrop.hidden = true;
     dom.createModal.hidden = true;
     dom.joinModal.hidden = true;
@@ -487,7 +532,7 @@
   }
 
   function createRoomCard(room, index) {
-    const theme = ROOM_THEMES[room.themeIndex % ROOM_THEMES.length];
+    const theme = getRoomTheme(room);
     const visibility = ROOM_VISIBILITY[room.visibility] || ROOM_VISIBILITY.public;
     const card = makeElement("article", "room-card");
     const info = makeElement("div", "room-info");

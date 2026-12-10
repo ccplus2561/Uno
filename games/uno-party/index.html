@@ -121,6 +121,9 @@
         <label class="field-label" for="create-room-id">房間ID</label>
         <input class="text-field code-field" id="create-room-id" name="roomId" type="text" inputmode="numeric" readonly tabindex="-1">
 
+        <label class="field-label">房間卡片 <small class="field-optional">（隨機產生，不與其他房間重複）</small></label>
+        <div class="card-preview red" id="create-room-card-preview"><img id="create-room-card-image" alt="房間卡片預覽"></div>
+
         <label class="field-label" for="create-room-password">房間密碼 <small class="field-optional">（選填，設定後為私人房間）</small></label>
         <input class="text-field" id="create-room-password" name="roomPassword" type="password" maxlength="20" placeholder="不填則為公開房間" autocomplete="new-password">
 
