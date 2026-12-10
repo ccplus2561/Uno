@@ -585,3 +585,13 @@ body:not(.is-room-browser) .page-footer { display: none; }
   .room-name { font-size: 15px; }
   .room-join-button { height: 36px; margin: 10px 12px 12px; }
 }
+
+/* ===== 房間列表 / 代碼面板分隔線 ===== */
+@media (min-width: 981px) {
+  .rooms-column { position: relative; }
+  .rooms-column::after {
+    content: ""; position: absolute; top: 0; bottom: 0; right: -24px; width: 1px; pointer-events: none;
+    background: linear-gradient(to bottom, transparent, rgba(247, 240, 220, .22) 8%, rgba(247, 240, 220, .22) 92%, transparent);
+  }
+}
+.room-meta .room-id { letter-spacing: .04em; }

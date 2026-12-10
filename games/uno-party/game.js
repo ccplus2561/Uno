@@ -452,10 +452,10 @@
 
   function createRoomMeta(room) {
     const meta = makeElement("div", "room-meta");
-    const players = makeElement("span", "", `♟ ${room.players}/${room.maxPlayers} 人`);
-    const host = makeElement("span", "", `房主 ${room.host}`);
+    const players = makeElement("span", "", `♟ ${room.players} 人`);
+    const roomId = makeElement("span", "room-id", `ID ${room.code}`);
 
-    meta.append(players, host);
+    meta.append(players, roomId);
     return meta;
   }
 
@@ -493,7 +493,7 @@
     }
 
     return state.rooms.filter(room => {
-      const searchableText = `${room.name} ${room.code} ${room.host}`.toLocaleLowerCase();
+      const searchableText = `${room.name} ${room.code}`.toLocaleLowerCase();
       return searchableText.includes(query);
     });
   }
