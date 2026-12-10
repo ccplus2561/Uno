@@ -459,21 +459,6 @@
     return meta;
   }
 
-  function createPlayerPips(room) {
-    const wrapper = makeElement("div", "room-players");
-    const visiblePlayers = Math.min(room.players, 3);
-
-    for (let index = 0; index < visiblePlayers; index += 1) {
-      wrapper.append(makeElement("span", "player-pip", String(index + 1)));
-    }
-
-    if (room.players > visiblePlayers) {
-      wrapper.append(makeElement("span", "player-pip more", `+${room.players - visiblePlayers}`));
-    }
-
-    return wrapper;
-  }
-
   function createRoomCard(room, index) {
     const theme = ROOM_THEMES[room.themeIndex % ROOM_THEMES.length];
     const visibility = ROOM_VISIBILITY[room.visibility] || ROOM_VISIBILITY.public;
@@ -484,15 +469,19 @@
     const badge = makeElement("span", `room-badge ${visibility.badgeClass}`, visibility.label);
     const button = makeElement("button", "room-join-button", "加入房間");
 
+    const art = createRoomArt(room, theme);
+
     card.dataset.roomId = room.id;
-    nameLine.append(name, badge);
+    card.classList.add(theme.name);
+    art.append(badge);
+    nameLine.append(name);
     info.append(nameLine, createRoomMeta(room));
     button.type = "button";
     button.dataset.joinCode = room.code;
     button.disabled = room.players >= room.maxPlayers;
     button.setAttribute("aria-label", `加入房間 ${room.name}`);
 
-    card.append(createRoomArt(room, theme), info, createPlayerPips(room), button);
+    card.append(art, info, button);
     return card;
   }
 

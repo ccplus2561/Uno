@@ -16,7 +16,7 @@
 
   <div class="app-shell">
     <header class="topbar">
-      <a class="brand" href="#top" aria-label="UNO Party 首頁">
+      <a class="brand" href="#top" aria-label="UNO Party 首頁" data-show-home>
         <span class="brand-mark" aria-hidden="true"><b>U</b><i>N</i><b>O</b></span>
         <span class="brand-copy"><strong>PARTY</strong><small>PLAY TOGETHER</small></span>
       </a>
@@ -88,11 +88,9 @@
                 <span aria-hidden="true">⌕</span>
                 <input id="room-search-input" type="search" placeholder="搜尋房間名稱或代碼" autocomplete="off">
               </label>
-              <button class="room-back-button" type="button" data-show-home>← 返回大廳</button>
             </div>
           </div>
           <div class="room-list" id="room-list" aria-live="polite"></div>
-          <div class="room-footnote"><span class="footnote-icon">ⓘ</span> 目前為介面展示模式，房間資料只會暫存在此頁面。</div>
         </div>
 
         <aside class="quick-join-panel" aria-labelledby="quick-join-title">
@@ -108,11 +106,6 @@
         </aside>
       </section>
 
-      <footer class="page-footer">
-        <span>UNO PARTY <i>©</i> 2026</span>
-        <span class="footer-center">一場好玩的派對，從第一張牌開始。</span>
-        <span class="footer-status"><i></i> LOBBY PREVIEW</span>
-      </footer>
     </main>
   </div>
 
