@@ -321,7 +321,8 @@ body.is-room-browser .page-footer { display: flex; }
   animation: modal-in .22s ease both;
 }
 @keyframes modal-in { from { opacity: 0; transform: translateY(12px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
-.modal-close { position: absolute; top: 15px; right: 16px; width: 31px; height: 31px; display: grid; place-items: center; border: 1px solid rgba(247, 240, 220, 0.41); border-radius: 8px; background: transparent; color: #a9afc1; font-size: 24px; cursor: pointer; }
+.modal-close { position: absolute; top: 16px; right: 16px; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; padding: 0; border: 1px solid rgba(247, 240, 220, 0.41); border-radius: 8px; background: transparent; color: #a9afc1; line-height: 0; cursor: pointer; }
+.modal-close svg { display: block; width: 16px; height: 16px; }
 .modal-close:hover { background: rgba(247, 240, 220, .08); color: var(--cream); }
 .modal-eyebrow { color: #a7adc1; font-size: 13px; letter-spacing: .2em; }
 .modal-eyebrow span { width: 6px; height: 6px; }
@@ -344,6 +345,9 @@ body.is-room-browser .page-footer { display: flex; }
 .modal-submit, .join-submit { width: 100%; margin-top: 2px; }
 .modal-note { display: flex; align-items: center; justify-content: center; gap: 7px; margin-top: 15px; color: #7f879f; font-size: 13px; }
 .modal-note span { color: var(--yellow); }
+#create-modal h2 { margin-top: 0; padding-right: 40px; }
+.field-optional { color: #7f879f; font-size: 12px; font-weight: 500; }
+.text-field[readonly] { color: #f6c36b; letter-spacing: .25em; font-weight: 800; cursor: default; }
 .code-field { height: 60px; font-size: 20px; font-weight: 850; letter-spacing: .23em; text-align: center; text-transform: uppercase; }
 .join-submit { background: var(--teal); box-shadow: 0 10px 25px rgba(27, 133, 148, .19); }
 .join-submit:hover { background: #2097a6; box-shadow: 0 13px 29px rgba(27, 133, 148, .28); }

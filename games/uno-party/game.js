@@ -8,7 +8,8 @@
   const STORAGE_KEY = `${GAME_ID}:lobby-preferences:v1`;
   const DEFAULT_PLAYER_NAME = "派對玩家";
   const ROOM_CODE_LENGTH = 6;
-  const ROOM_CODE_CHARACTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const ROOM_CODE_CHARACTERS = "0123456789";
+  const DEFAULT_MAX_PLAYERS = 6;
 
   const ROOM_VISIBILITY = Object.freeze({
     public: { label: "公開房間", badgeClass: "", icon: "globe" },
@@ -72,7 +73,9 @@
     joinModal: $("join-modal"),
     createRoomForm: $("create-room-form"),
     joinRoomForm: $("join-room-form"),
-    createPlayerName: $("create-player-name"),
+    createRoomName: $("create-room-name"),
+    createRoomId: $("create-room-id"),
+    createRoomPassword: $("create-room-password"),
     joinPlayerName: $("join-player-name"),
     joinRoomCode: $("join-room-code"),
     quickJoinForm: $("quick-join-form"),
@@ -295,27 +298,32 @@
     }
 
     const formData = new FormData(form);
-    const playerName = String(formData.get("playerName") || "").trim();
     const roomName = String(formData.get("roomName") || "").trim();
-    const maxPlayers = Number(formData.get("maxPlayers"));
-    const visibility = ROOM_VISIBILITY[formData.get("visibility")] ? formData.get("visibility") : "public";
+    const password = String(formData.get("roomPassword") || "").trim();
+    let code = String(formData.get("roomId") || "").trim();
 
-    if (!playerName || !roomName || !Number.isFinite(maxPlayers)) {
-      showToast("請先填寫暱稱與房間名稱。", "error");
+    if (!roomName) {
+      showToast("請先填寫房間名稱。", "error");
       sound.error();
       return;
     }
 
-    savePlayerName(playerName);
+    if (!/^\d{6}$/.test(code) || findRoomByCode(code)) {
+      code = getUniqueRoomCode();
+    }
+
+    // 有密碼＝私人房間，沒有密碼＝公開房間
+    const visibility = password ? "private" : "public";
 
     const room = {
       id: `local-room-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
       name: roomName,
-      code: getUniqueRoomCode(),
+      code,
       host: state.playerName,
       players: 1,
-      maxPlayers,
+      maxPlayers: DEFAULT_MAX_PLAYERS,
       visibility,
+      password,
       themeIndex: state.rooms.length % ROOM_THEMES.length
     };
 
@@ -324,8 +332,7 @@
     closeModal(false);
     showRoomBrowser(false);
     dom.createRoomForm.reset();
-    dom.createPlayerName.value = state.playerName;
-    showToast(`房間已建立！展示代碼：${room.code}。目前尚未連接多人伺服器。`);
+    showToast(`${visibility === "private" ? "私人" : "公開"}房間已建立！房間ID：${room.code}。目前尚未連接多人伺服器。`);
     sound.success();
   }
 
@@ -378,8 +385,9 @@
     dom.joinModal.hidden = modalName !== "join";
 
     if (modalName === "create") {
-      dom.createPlayerName.value = state.playerName;
-      dom.createRoomForm.querySelector("#create-room-name").value = "";
+      dom.createRoomName.value = "";
+      dom.createRoomPassword.value = "";
+      dom.createRoomId.value = getUniqueRoomCode();
     }
 
     if (modalName === "join") {
@@ -682,7 +690,6 @@
     attachInputHandlers();
     renderRooms();
     syncAudioPreferences();
-    dom.createPlayerName.value = state.playerName;
     dom.joinPlayerName.value = state.playerName;
   }
 
