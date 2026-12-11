@@ -21,6 +21,20 @@
   const COLOR_LABELS = { red: "紅", blue: "藍", yellow: "黃", green: "綠" };
   const TURN_SECONDS = 15;
 
+  // 階段 4 假資料：道具文字只是占位，之後依你的遊戲規則再改
+  const ITEMS = [
+    { key: "draw_ten", name: "抽十張", desc: "指定一位玩家，讓他抽 10 張牌。", needsTarget: true },
+    { key: "mirror_shield", name: "鏡面護盾", desc: "擋下下一次的懲罰，並反彈給對方。", needsTarget: false },
+    { key: "rotation", name: "輪轉", desc: "所有玩家把手牌傳給下一位。", needsTarget: false },
+    { key: "swap_hand", name: "交換手牌", desc: "指定一位玩家，和他交換整副手牌。", needsTarget: true }
+  ];
+  const ITEM_START_COUNTS = { draw_ten: 1, mirror_shield: 2, rotation: 1, swap_hand: 1 };
+  const EMOJIS = ["😀", "😂", "😮", "😭", "😡", "👍", "👏", "🎉"];
+  const QUICK_MESSAGES = ["快點出牌～", "好牌！", "手下留情…", "再來一局！", "GG"];
+  const MOCK_TOTALS = [520, 410, 330, 260, 180, 120, 90, 60, 30];
+  const MOCK_WINS = [3, 2, 1, 1, 0, 0, 0, 0, 0];
+  const COLOR_NAMES = { red: "紅色", blue: "藍色", yellow: "黃色", green: "綠色" };
+
   const SHOW_DEV_PANEL = true; // 開發用假資料面板，正式上線時改成 false
   const MIN_PLAYERS_TO_START = 2;
 
@@ -64,7 +78,10 @@
       drawCount: 48,
       hand: MOCK_HAND.map(card => ({ ...card })),
       selectedId: null,
-      timerKey: ""
+      timerKey: "",
+      currentColor: MOCK_TOP_CARD.color,
+      items: { ...ITEM_START_COUNTS },
+      bubbles: {}
     };
   }
 
@@ -102,6 +119,11 @@
       if (meta.count === 1) avatar.appendChild(el("span", "seat-uno", "UNO!"));
     }
     if (meta.isTurn) seat.classList.add("is-turn");
+    seat.dataset.key = player ? (player.isMe ? "__me" : player.name) : "";
+    if (player && player.offline) {
+      seat.classList.add("is-offline");
+      avatar.appendChild(el("span", "seat-offline", "斷線中"));
+    }
 
     seat.appendChild(avatar);
     seat.appendChild(el("div", "seat-name", player ? (player.isMe ? `${player.name}（你）` : player.name) : "等待玩家…"));
@@ -147,6 +169,14 @@
             </div>
           </div>
         </div>
+        <div class="table-tools">
+          <button class="tool-btn" type="button" data-tool="emote" aria-expanded="false" aria-label="表情與快速訊息"><span class="tool-icon" aria-hidden="true">😀</span><span class="tool-label">表情</span></button>
+          <button class="tool-btn" type="button" data-tool="items" aria-label="道具"><span class="tool-icon" aria-hidden="true">🎁</span><span class="tool-label">道具</span><b class="tool-badge" data-room-item-total>5</b></button>
+        </div>
+        <div class="emote-pop" data-emote-pop hidden>
+          <div class="emote-grid" data-emote-grid></div>
+          <div class="quick-list" data-quick-list></div>
+        </div>
       </div>
 
       <div class="room-hand" aria-label="你的手牌">
@@ -168,12 +198,15 @@
             <button class="room-action" type="button" data-game-action="draw">抽牌</button>
             <button class="room-action is-play" type="button" data-game-action="play">出牌</button>
             <button class="room-action is-uno" type="button" data-game-action="uno">UNO!</button>
-            <button class="room-action" type="button" disabled>表情</button>
           </div>
         </div>
       </footer>
 
+      <div class="item-tip" data-item-tip role="status" hidden></div>
       <div class="room-notice" data-room-notice role="status" hidden></div>
+      <div class="ov-backdrop" data-ov hidden>
+        <section class="ov-card" data-ov-card role="dialog" aria-modal="true" tabindex="-1"></section>
+      </div>
       <div class="dev-panel" data-dev-panel hidden>
         <button class="dev-toggle" type="button" data-dev-toggle aria-expanded="false">DEV</button>
         <div class="dev-body" data-dev-body hidden>
@@ -192,6 +225,23 @@
           <div class="dev-row">
             <button type="button" data-dev="turn">下一位輪到</button>
             <button type="button" data-dev="dir">反轉方向</button>
+          </div>
+          <strong>階段 4 視窗</strong>
+          <div class="dev-row">
+            <button type="button" data-dev="color">選色視窗</button>
+            <button type="button" data-dev="items">道具面板</button>
+          </div>
+          <div class="dev-row">
+            <button type="button" data-dev="itemtip">道具提示</button>
+            <button type="button" data-dev="emote">對方發話</button>
+          </div>
+          <div class="dev-row">
+            <button type="button" data-dev="transfer">房主移交</button>
+            <button type="button" data-dev="offline">斷線／重連</button>
+          </div>
+          <div class="dev-row">
+            <button type="button" data-dev="round">回合結算</button>
+            <button type="button" data-dev="final">遊戲結算</button>
           </div>
         </div>
       </div>`;
@@ -284,9 +334,9 @@
     discardImg.hidden = !playing;
     if (playing) {
       discardImg.src = `assets/${MOCK_TOP_CARD.face}.svg`;
-      discard.dataset.color = MOCK_TOP_CARD.color;
-      chip.dataset.color = MOCK_TOP_CARD.color;
-      chip.querySelector("span").textContent = `目前顏色：${COLOR_LABELS[MOCK_TOP_CARD.color]}`;
+      discard.dataset.color = current.currentColor;
+      chip.dataset.color = current.currentColor;
+      chip.querySelector("span").textContent = `目前顏色：${COLOR_LABELS[current.currentColor]}`;
     } else {
       delete discard.dataset.color;
     }
@@ -297,6 +347,8 @@
     direction.classList.toggle("is-ccw", !clockwise);
     screen.querySelector("[data-room-draw-label]").textContent = playing ? `牌堆 ${current.drawCount}` : "牌堆";
 
+    const itemTotal = Object.values(current.items).reduce((sum, count) => sum + count, 0);
+    screen.querySelector("[data-room-item-total]").textContent = String(itemTotal);
     const dev = screen.querySelector("[data-dev-phase]");
     if (dev) dev.textContent = playing ? "切換：等待中" : "切換：對局中";
 
@@ -352,6 +404,7 @@
       renderStartArea(count);
     }
     renderGame(players);
+    applyBubbles();
     renderDevPanel(count);
     others.forEach(player => { player.justJoined = false; });
   }
@@ -410,6 +463,8 @@
     current.direction = 1;
     current.selectedId = null;
     current.timerKey = "";
+    current.currentColor = MOCK_TOP_CARD.color;
+    current.items = { ...ITEM_START_COUNTS };
     renderTable();
     sound.success();
   }
@@ -443,6 +498,31 @@
           break;
         }
       }
+    } else if (action === "color") {
+      openColorPicker("萬用牌");
+      return;
+    } else if (action === "items") {
+      openItems();
+      return;
+    } else if (action === "itemtip") {
+      const from = current.others[0] ? current.others[0].name : "阿藍";
+      const item = ITEMS[Math.floor(Math.random() * ITEMS.length)];
+      showItemTip(from, item.needsTarget ? "你" : "所有人", item);
+      return;
+    } else if (action === "emote") {
+      const speaker = current.others[0];
+      if (speaker) sendBubble(speaker.name, QUICK_MESSAGES[Math.floor(Math.random() * QUICK_MESSAGES.length)]);
+      else showNotice("目前沒有其他玩家可以發話");
+      return;
+    } else if (action === "transfer") {
+      hostTransfer();
+      return;
+    } else if (action === "offline") {
+      toggleOffline();
+      return;
+    } else if (action === "round" || action === "final") {
+      openResults(action === "final" ? "game" : "round");
+      return;
     } else if (action === "phase") {
       if (current.phase === "waiting") startGame(); else stopGame();
       return;
@@ -535,8 +615,11 @@
   function handleClick(event) {
     const target = event.target;
 
+    if (handleOverlayClick(event)) return;
+    if (!target.closest("[data-emote-pop], [data-tool=\"emote\"]")) closeEmote();
+
     if (target.closest("[data-room-leave]")) {
-      leave();
+      requestLeave();
     } else if (target.closest("[data-room-copy]")) {
       const button = target.closest("[data-room-copy]");
       sound.tap();
@@ -562,10 +645,14 @@
       }
     } else if (target.closest("[data-game-action]")) {
       const button = target.closest("[data-game-action]");
-      if (!button.disabled) {
-        sound.tap();
-        showNotice(`「${button.textContent.trim()}」目前只是畫面展示，之後才會接上遊戲。`);
-      }
+      if (!button.disabled) handleGameAction(button.dataset.gameAction, button);
+    } else if (target.closest("[data-tool]")) {
+      const tool = target.closest("[data-tool]").dataset.tool;
+      sound.tap();
+      if (tool === "emote") toggleEmote(); else openItems();
+    } else if (target.closest("[data-emote-send]")) {
+      sendBubble("__me", target.closest("[data-emote-send]").dataset.emoteSend);
+      closeEmote();
     } else if (target.closest("[data-dev-toggle]")) {
       const toggle = target.closest("[data-dev-toggle]");
       const body = screen.querySelector("[data-dev-body]");
@@ -576,6 +663,447 @@
     } else if (target.closest("[data-room-audio]")) {
       const lobbyButton = document.querySelector('[data-audio="sfx"]');
       if (lobbyButton) lobbyButton.click();
+    }
+  }
+
+  // ---------- 階段 4：彈窗、面板、提示（全部是畫面展示） ----------
+  let lastFocus = null;
+  let overlayDismissible = true;
+  let tipTimer = null;
+
+  function avatarFor(name, colorIndex, extra) {
+    const node = el("div", `mini-avatar ${extra || ""}`.trim());
+    node.dataset.color = AVATAR_COLORS[colorIndex % AVATAR_COLORS.length];
+    node.textContent = Array.from(name)[0] || "?";
+    return node;
+  }
+
+  function overlayHead(eyebrow, title, intro) {
+    const head = el("div", "ov-head");
+    head.appendChild(el("div", "ov-eyebrow", eyebrow));
+    head.appendChild(el("h2", "ov-title", title));
+    if (intro) head.appendChild(el("p", "ov-intro", intro));
+    return head;
+  }
+
+  function closeButton() {
+    const button = el("button", "ov-close");
+    button.type = "button";
+    button.dataset.ovClose = "";
+    button.setAttribute("aria-label", "關閉視窗");
+    button.textContent = "✕";
+    return button;
+  }
+
+  function overlayButton(label, kind, attrs = {}) {
+    const button = el("button", `ov-btn ${kind || ""}`.trim(), label);
+    button.type = "button";
+    Object.entries(attrs).forEach(([key, value]) => { button.dataset[key] = value; });
+    return button;
+  }
+
+  function showOverlay(nodes, options = {}) {
+    const backdrop = screen.querySelector("[data-ov]");
+    const card = screen.querySelector("[data-ov-card]");
+    if (backdrop.hidden) lastFocus = document.activeElement;
+    overlayDismissible = options.dismissible !== false;
+    card.textContent = "";
+    card.className = `ov-card ${options.className || ""}`.trim();
+    if (overlayDismissible) card.appendChild(closeButton());
+    nodes.forEach(node => card.appendChild(node));
+    card.setAttribute("aria-label", options.label || "彈出視窗");
+    backdrop.hidden = false;
+    closeEmote();
+    const first = card.querySelector("[data-autofocus]") || card.querySelector("button:not(:disabled)") || card;
+    first.focus({ preventScroll: true });
+  }
+
+  function closeOverlay() {
+    if (!screen) return;
+    const backdrop = screen.querySelector("[data-ov]");
+    if (backdrop.hidden) return;
+    backdrop.hidden = true;
+    screen.querySelector("[data-ov-card]").textContent = "";
+    if (lastFocus && document.contains(lastFocus)) lastFocus.focus({ preventScroll: true });
+    lastFocus = null;
+  }
+
+  // 1. 萬用牌選色視窗
+  function openColorPicker(cardLabel) {
+    const grid = el("div", "color-grid");
+    ["red", "blue", "yellow", "green"].forEach(color => {
+      const button = el("button", "color-option");
+      button.type = "button";
+      button.dataset.pickColor = color;
+      button.dataset.color = color;
+      button.appendChild(el("span", "color-option-name", COLOR_LABELS[color]));
+      grid.appendChild(button);
+    });
+    const actions = el("div", "ov-actions");
+    actions.appendChild(overlayButton("取消，換一張牌", "is-ghost", { ovClose: "" }));
+    showOverlay([
+      overlayHead("WILD", "選擇下一個顏色", `你打出了「${cardLabel}」，請選一個顏色讓遊戲繼續。`),
+      grid,
+      actions
+    ], { label: "選擇顏色", className: "is-compact" });
+  }
+
+  // 2. 道具面板（可選目標）
+  function openItems(pendingItem) {
+    const players = getPlayers();
+    const myTurn = isMyTurn();
+
+    if (pendingItem) {
+      const list = el("div", "target-list");
+      current.others.forEach((player, index) => {
+        const button = el("button", "target-option");
+        button.type = "button";
+        button.dataset.itemTarget = player.name;
+        button.dataset.itemKey = pendingItem.key;
+        button.appendChild(avatarFor(player.name, index + 1));
+        button.appendChild(el("span", "target-name", player.name));
+        if (player.handCount !== undefined) button.appendChild(el("span", "target-meta", `${player.handCount} 張`));
+        list.appendChild(button);
+      });
+      const actions = el("div", "ov-actions");
+      actions.appendChild(overlayButton("返回道具", "is-ghost", { itemsBack: "" }));
+      showOverlay([overlayHead("ITEM", `「${pendingItem.name}」要對誰使用？`, pendingItem.desc), list, actions], { label: "選擇目標", className: "is-compact" });
+      return;
+    }
+
+    const grid = el("div", "item-grid");
+    ITEMS.forEach(item => {
+      const count = current.items[item.key] || 0;
+      const card = el("article", "item-card");
+      if (!count) card.classList.add("is-empty");
+      const art = el("div", "item-art");
+      const img = el("img");
+      img.src = `assets/item_${item.key}.svg`;
+      img.alt = "";
+      art.appendChild(img);
+      art.appendChild(el("b", "item-count", `×${count}`));
+      card.appendChild(art);
+      card.appendChild(el("h3", "item-name", item.name));
+      card.appendChild(el("p", "item-desc", item.desc));
+      const use = overlayButton(count ? "使用" : "已用完", "is-primary", { useItem: item.key });
+      use.disabled = !count || !myTurn;
+      card.appendChild(use);
+      grid.appendChild(card);
+    });
+    const note = el("p", "ov-note", myTurn ? "選擇要使用的道具。" : `道具只能在輪到你時使用（目前輪到 ${players[current.turn] ? players[current.turn].name : "其他人"}）。`);
+    showOverlay([overlayHead("ITEMS", "我的道具", "每種道具的數量會顯示在圖片右下角。"), grid, note], { label: "道具面板", className: "is-wide" });
+  }
+
+  function useItem(key, targetName) {
+    const item = ITEMS.find(entry => entry.key === key);
+    if (!item || !current.items[key]) return;
+    current.items[key] -= 1;
+    closeOverlay();
+    sound.success();
+    showItemTip(current.playerName, targetName || (item.needsTarget ? "對手" : "所有人"), item, true);
+    renderGame(getPlayers());
+  }
+
+  // 道具提示（頂部橫幅）
+  function showItemTip(fromName, toName, item, fromMe) {
+    const tip = screen.querySelector("[data-item-tip]");
+    tip.textContent = "";
+    const img = el("img");
+    img.src = `assets/item_${item.key}.svg`;
+    img.alt = "";
+    const text = el("div", "item-tip-text");
+    const line = el("div", "item-tip-line");
+    line.appendChild(el("b", "", fromMe ? "你" : fromName));
+    line.appendChild(document.createTextNode(" 對 "));
+    line.appendChild(el("b", "", toName));
+    line.appendChild(document.createTextNode(" 使用了 "));
+    line.appendChild(el("b", "is-item", item.name));
+    text.appendChild(line);
+    text.appendChild(el("small", "", item.desc));
+    tip.appendChild(img);
+    tip.appendChild(text);
+    tip.hidden = false;
+    tip.classList.remove("is-in");
+    void tip.offsetWidth;
+    tip.classList.add("is-in");
+    window.clearTimeout(tipTimer);
+    tipTimer = window.setTimeout(() => { tip.hidden = true; }, 3600);
+    sound.open();
+  }
+
+  // 3. 表情與快速訊息
+  function buildEmotePop() {
+    const grid = screen.querySelector("[data-emote-grid]");
+    const list = screen.querySelector("[data-quick-list]");
+    EMOJIS.forEach(emoji => {
+      const button = el("button", "emote-btn", emoji);
+      button.type = "button";
+      button.dataset.emoteSend = emoji;
+      button.setAttribute("aria-label", `表情 ${emoji}`);
+      grid.appendChild(button);
+    });
+    QUICK_MESSAGES.forEach(message => {
+      const button = el("button", "quick-btn", message);
+      button.type = "button";
+      button.dataset.emoteSend = message;
+      list.appendChild(button);
+    });
+  }
+
+  function toggleEmote() {
+    const pop = screen.querySelector("[data-emote-pop]");
+    const open = pop.hidden;
+    pop.hidden = !open;
+    screen.querySelector('[data-tool="emote"]').setAttribute("aria-expanded", String(open));
+  }
+
+  function closeEmote() {
+    if (!screen) return;
+    const pop = screen.querySelector("[data-emote-pop]");
+    if (pop.hidden) return;
+    pop.hidden = true;
+    screen.querySelector('[data-tool="emote"]').setAttribute("aria-expanded", "false");
+  }
+
+  function sendBubble(key, text) {
+    const old = current.bubbles[key];
+    if (old) window.clearTimeout(old.timer);
+    const timer = window.setTimeout(() => {
+      delete current.bubbles[key];
+      applyBubbles();
+    }, 2800);
+    current.bubbles[key] = { text, timer };
+    applyBubbles();
+    sound.tap();
+  }
+
+  function applyBubbles() {
+    if (!screen || !current) return;
+    screen.querySelectorAll(".seat").forEach(seat => {
+      const existing = seat.querySelector(".seat-bubble");
+      if (existing) existing.remove();
+      const bubble = current.bubbles[seat.dataset.key];
+      if (!bubble) return;
+      const isEmoji = EMOJIS.includes(bubble.text);
+      seat.appendChild(el("div", `seat-bubble${isEmoji ? " is-emoji" : ""}`, bubble.text));
+    });
+  }
+
+  // 4. 離開確認
+  function requestLeave() {
+    const hasOthers = current.others.length > 0;
+    if (!hasOthers && current.phase === "waiting") {
+      leave();
+      return;
+    }
+
+    let intro = `確定要離開「${current.room.name}」嗎？`;
+    const nextHost = current.others.find(player => !player.isHost);
+    if (current.phase === "playing") intro = "遊戲還在進行中，現在離開會被視為棄權，這一局無法再加入。";
+    else if (current.meIsHost && nextHost) intro = `你是房主，離開後房主會移交給「${nextHost.name}」。`;
+
+    const actions = el("div", "ov-actions");
+    actions.appendChild(overlayButton("留下來", "is-ghost", { ovClose: "" }));
+    actions.appendChild(overlayButton("離開房間", "is-danger", { confirmLeave: "" }));
+    showOverlay([overlayHead("LEAVE", "要離開房間嗎？", intro), actions], { label: "離開房間確認", className: "is-compact" });
+  }
+
+  // 5. 房主移交提示
+  function hostTransfer() {
+    if (current.meIsHost) {
+      if (!current.others.length) {
+        current.others.push({ name: MOCK_NAMES[current.nameCursor % MOCK_NAMES.length], handCount: 7 });
+        current.nameCursor += 1;
+      }
+      const next = current.others[0];
+      current.others.forEach(player => { player.isHost = false; });
+      next.isHost = true;
+      current.meIsHost = false;
+      renderTable();
+      openHostNotice("away", next.name);
+    } else {
+      const old = current.others.find(player => player.isHost);
+      current.others.forEach(player => { player.isHost = false; });
+      current.meIsHost = true;
+      renderTable();
+      openHostNotice("you", old ? old.name : "");
+    }
+  }
+
+  function openHostNotice(kind, name) {
+    const crown = el("div", "host-crown", "♛");
+    const actions = el("div", "ov-actions");
+    actions.appendChild(overlayButton("知道了", "is-primary", { ovClose: "", autofocus: "" }));
+    const head = kind === "you"
+      ? overlayHead("HOST", "你成為新房主了", `${name ? `「${name}」` : "原房主"}把房主移交給你。現在由你決定什麼時候開始遊戲。`)
+      : overlayHead("HOST", "房主已移交", `你已把房主移交給「${name}」，之後由他決定開始遊戲。`);
+    const buttons = actions.querySelector("button");
+    buttons.setAttribute("data-autofocus", "");
+    showOverlay([crown, head, actions], { label: "房主移交", className: "is-compact is-center" });
+  }
+
+  // 6. 玩家斷線提示
+  function toggleOffline() {
+    const target = current.others[0];
+    if (!target) {
+      showNotice("目前沒有其他玩家可以模擬斷線");
+      return;
+    }
+    target.offline = !target.offline;
+    renderTable();
+    showNotice(target.offline ? `${target.name} 斷線了，等待重新連線…` : `${target.name} 已重新連線`);
+    if (target.offline) sound.error(); else sound.success();
+  }
+
+  // 7. 回合／遊戲結算
+  function openResults(kind) {
+    const players = getPlayers();
+    const me = players[players.length - 1];
+    const others = players.slice(0, -1);
+    const isGame = kind === "game";
+    const order = isGame || !others.length ? [me, ...others] : [others[0], me, ...others.slice(1)];
+    const winner = order[0];
+
+    const children = [];
+    const title = isGame ? (winner.isMe ? "你贏得了這場遊戲！" : `${winner.name} 贏得了這場遊戲`) : `${winner.isMe ? "你" : winner.name} 先出完牌了！`;
+    children.push(overlayHead(isGame ? "GAME OVER" : "ROUND 1", isGame ? "遊戲結束" : "本回合結束", title));
+
+    if (isGame) {
+      const podium = el("div", "podium");
+      const slots = [order[1], order[0], order[2]];
+      const places = [2, 1, 3];
+      slots.forEach((player, index) => {
+        if (!player) return;
+        const slot = el("div", `podium-slot place-${places[index]}`);
+        if (places[index] === 1) slot.appendChild(el("span", "podium-crown", "♛"));
+        slot.appendChild(avatarFor(player.name, players.indexOf(player) + (player.isMe ? 0 : 1), "is-big"));
+        slot.appendChild(el("div", "podium-name", player.isMe ? `${player.name}（你）` : player.name));
+        slot.appendChild(el("div", "podium-step", String(places[index])));
+        podium.appendChild(slot);
+      });
+      children.push(podium);
+    }
+
+    const table = el("div", "rank-table");
+    const header = el("div", "rank-row is-head");
+    ["名次", "玩家", isGame ? "回合勝場" : "剩牌", isGame ? "總分" : "本回合 / 總分"].forEach(label => header.appendChild(el("span", "", label)));
+    table.appendChild(header);
+    order.forEach((player, index) => {
+      const row = el("div", "rank-row");
+      if (player.isMe) row.classList.add("is-me");
+      row.appendChild(el("span", "rank-pos", String(index + 1)));
+      const who = el("span", "rank-who");
+      who.appendChild(avatarFor(player.name, player.isMe ? 0 : players.indexOf(player) + 1));
+      who.appendChild(el("b", "", player.isMe ? `${player.name}（你）` : player.name));
+      row.appendChild(who);
+      const total = MOCK_TOTALS[index % MOCK_TOTALS.length];
+      if (isGame) {
+        row.appendChild(el("span", "", `${MOCK_WINS[index % MOCK_WINS.length]} 勝`));
+        row.appendChild(el("span", "rank-score", `${total}`));
+      } else {
+        const cards = index === 0 ? 0 : (player.isMe ? current.hand.length : (player.handCount || 5));
+        row.appendChild(el("span", "", index === 0 ? "出完" : `${cards} 張`));
+        row.appendChild(el("span", "rank-score", index === 0 ? `+85 / ${total}` : `0 / ${total}`));
+      }
+      table.appendChild(row);
+    });
+    children.push(table);
+
+    const actions = el("div", "ov-actions is-stack");
+    if (isGame) {
+      const again = overlayButton(current.meIsHost ? "再來一局" : "等待房主再來一局…", "is-primary", { resultAgain: "" });
+      again.disabled = !current.meIsHost;
+      actions.appendChild(again);
+    } else {
+      actions.appendChild(overlayButton("下一回合", "is-primary", { resultNext: "" }));
+      actions.appendChild(el("p", "ov-note", "5 秒後自動開始下一回合（畫面展示）"));
+    }
+    actions.appendChild(overlayButton("回大廳", "is-ghost", { resultLobby: "" }));
+    children.push(actions);
+
+    showOverlay(children, { dismissible: false, label: isGame ? "遊戲結算" : "回合結算", className: "is-wide is-results" });
+    sound.success();
+  }
+
+  function handleGameAction(action, button) {
+    sound.tap();
+    if (action === "play") {
+      const card = current.hand.find(entry => entry.id === current.selectedId);
+      if (card && card.face.startsWith("wild")) {
+        openColorPicker(card.label);
+        return;
+      }
+    } else if (action === "uno") {
+      sendBubble("__me", "UNO!");
+      return;
+    }
+    showNotice(`「${button.textContent.trim()}」目前只是畫面展示，之後才會接上遊戲。`);
+  }
+
+  function handleOverlayClick(event) {
+    const target = event.target;
+    const backdrop = screen.querySelector("[data-ov]");
+
+    if (target === backdrop) {
+      if (overlayDismissible) closeOverlay();
+      return true;
+    }
+    if (target.closest("[data-ov-close]")) {
+      closeOverlay();
+    } else if (target.closest("[data-pick-color]")) {
+      const color = target.closest("[data-pick-color]").dataset.pickColor;
+      current.currentColor = color;
+      closeOverlay();
+      sound.success();
+      renderGame(getPlayers());
+      showNotice(`你選了${COLOR_NAMES[color]}（畫面展示）`);
+    } else if (target.closest("[data-use-item]")) {
+      const item = ITEMS.find(entry => entry.key === target.closest("[data-use-item]").dataset.useItem);
+      sound.tap();
+      if (item.needsTarget) openItems(item); else useItem(item.key);
+    } else if (target.closest("[data-item-target]")) {
+      const button = target.closest("[data-item-target]");
+      useItem(button.dataset.itemKey, button.dataset.itemTarget);
+    } else if (target.closest("[data-items-back]")) {
+      openItems();
+    } else if (target.closest("[data-confirm-leave]")) {
+      closeOverlay();
+      leave();
+    } else if (target.closest("[data-result-again]")) {
+      closeOverlay();
+      stopGame();
+    } else if (target.closest("[data-result-next]")) {
+      closeOverlay();
+      nextTurn();
+      renderTable();
+    } else if (target.closest("[data-result-lobby]")) {
+      closeOverlay();
+      leave();
+    } else {
+      return false;
+    }
+    return true;
+  }
+
+  function handleKeydown(event) {
+    if (!screen || screen.hidden) return;
+    const backdrop = screen.querySelector("[data-ov]");
+    if (event.key === "Escape") {
+      if (!backdrop.hidden) {
+        if (overlayDismissible) closeOverlay();
+      } else {
+        closeEmote();
+      }
+    } else if (event.key === "Tab" && !backdrop.hidden) {
+      const focusable = Array.from(backdrop.querySelectorAll("button:not(:disabled)"));
+      if (!focusable.length) {
+        event.preventDefault();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
     }
   }
 
@@ -591,6 +1119,7 @@
         audioObserver.observe(lobbyButton, { attributes: true, attributeFilter: ["aria-pressed"] });
       }
       window.addEventListener("resize", layoutHand);
+      buildEmotePop();
     }
 
     current = {
@@ -604,6 +1133,7 @@
     renderTable();
     screen.hidden = false;
     layoutHand();
+    document.addEventListener("keydown", handleKeydown);
     document.body.classList.add("is-in-room");
     window.scrollTo(0, 0);
     const leaveButton = screen.querySelector("[data-room-leave]");
@@ -613,6 +1143,12 @@
   function leave() {
     if (!screen || screen.hidden) return;
     const onLeave = current && current.onLeave;
+    Object.values(current ? current.bubbles : {}).forEach(bubble => window.clearTimeout(bubble.timer));
+    window.clearTimeout(tipTimer);
+    screen.querySelector("[data-item-tip]").hidden = true;
+    closeOverlay();
+    closeEmote();
+    document.removeEventListener("keydown", handleKeydown);
     screen.hidden = true;
     document.body.classList.remove("is-in-room");
     current = null;
