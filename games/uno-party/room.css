@@ -741,3 +741,8 @@ body.is-in-room .ambient { display: none; }
   .turn-banner.is-show span { animation: none; opacity: 1; }
   .room-hand { scroll-behavior: auto; }
 }
+
+/* ================================
+   階段 6：準備狀態
+   ================================ */
+.seat-info.is-ready { color: #7fdfa5; }
