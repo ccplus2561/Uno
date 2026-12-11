@@ -619,3 +619,125 @@ body.is-in-room .ambient { display: none; }
   .item-art { width: 56%; }
   .item-desc { min-height: 0; }
 }
+
+/* ================================
+   階段 5：手機版面與動畫
+   ================================ */
+
+/* ---------- 動畫 ---------- */
+.fly-card {
+  position: fixed; z-index: 11; pointer-events: none; display: block;
+  filter: drop-shadow(0 10px 14px rgba(0, 0, 0, .45)); will-change: transform;
+}
+.room-screen.is-animating .room-hand,
+.room-screen.is-animating .game-buttons { pointer-events: none; }
+
+.hand-card.is-flip-in img { animation: card-flip-in .32s ease-out both; }
+@keyframes card-flip-in {
+  0% { transform: perspective(600px) rotateY(90deg) scale(.96); filter: brightness(1.4); }
+  100% { transform: none; filter: none; }
+}
+
+.discard-slot.is-landing { animation: discard-land .38s cubic-bezier(.2, 1.4, .4, 1); }
+@keyframes discard-land { 0% { transform: scale(1.18); } 100% { transform: none; } }
+
+.seat-avatar.is-bump { animation: seat-bump .35s ease-out; }
+@keyframes seat-bump { 40% { transform: scale(1.15); } }
+
+.turn-banner {
+  position: fixed; z-index: 12; left: 50%; top: 42%; transform: translate(-50%, -50%);
+  pointer-events: none; text-align: center;
+}
+.turn-banner[hidden] { display: none; }
+.turn-banner span {
+  display: inline-block; padding: 12px 28px; border-radius: 16px; background: var(--yellow); color: #2b1d05;
+  border: 3px solid var(--cream); font-size: clamp(24px, 5vw, 40px); font-weight: 900; letter-spacing: .04em;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, .45); transform: rotate(-3deg); white-space: nowrap;
+}
+.turn-banner.is-show span { animation: turn-banner 1.5s cubic-bezier(.2, 1.3, .4, 1) both; }
+@keyframes turn-banner {
+  0% { opacity: 0; transform: rotate(-3deg) scale(.4); }
+  18% { opacity: 1; transform: rotate(-3deg) scale(1.08); }
+  30% { transform: rotate(-3deg) scale(1); }
+  80% { opacity: 1; transform: rotate(-3deg) scale(1); }
+  100% { opacity: 0; transform: rotate(-3deg) translateY(-24px) scale(.96); }
+}
+.room-hand.is-turn-glow::before {
+  content: ""; position: absolute; inset: 20% 10% 0; border-radius: 50% 50% 0 0; pointer-events: none;
+  background: radial-gradient(ellipse at 50% 100%, rgba(245, 166, 35, .45), transparent 70%);
+  animation: hand-glow 1.2s ease-out both;
+}
+@keyframes hand-glow { 0%, 100% { opacity: 0; } 30% { opacity: 1; } }
+
+/* ---------- 手機：手牌橫向捲動、座位縮成小頭像 ---------- */
+@media (max-width: 720px), (max-height: 560px) and (orientation: landscape) {
+  .room-hand {
+    overflow-x: auto; overflow-y: hidden; justify-items: stretch; padding: 0;
+    overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch;
+    scroll-snap-type: x proximity; scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%);
+            mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%);
+  }
+  .room-hand::-webkit-scrollbar { display: none; }
+  .hand-fan { width: max-content; margin-inline: auto; padding-inline: 16px; }
+  .hand-card { --rot: 0deg !important; --lift: 0px !important; scroll-snap-align: center; }
+
+  .room-screen[data-phase="playing"] { --seat-size: 38px; }
+  .room-screen[data-phase="playing"] .seat { width: calc(var(--seat-size) + 18px); gap: 3px; }
+  .room-screen[data-phase="playing"] .seat-name { display: none; }
+  .room-screen[data-phase="playing"] .seat.is-turn .seat-name,
+  .room-screen[data-phase="playing"] .seat.is-me .seat-name {
+    display: block; max-width: 76px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10px;
+  }
+  .room-screen[data-phase="playing"] .seat-crown { font-size: 12px; top: -10px; }
+  .room-screen[data-phase="playing"] .seat-count { right: -10px; bottom: -6px; font-size: 10px; line-height: 14px; }
+  .room-screen[data-phase="playing"] .seat-uno { top: -12px; right: -16px; font-size: 9px; }
+  .room-screen[data-phase="playing"] .seat.is-me .seat-avatar { display: none; }
+}
+
+/* 手機直式 */
+@media (max-width: 720px) and (orientation: portrait) {
+  .room-screen[data-phase="playing"] .room-table { min-height: 220px; }
+  .room-screen[data-phase="playing"] .table-felt { inset: 8% 0 2%; }
+  .turn-banner { top: 38%; }
+}
+
+/* 手機橫式：上方列壓扁、計時條與按鈕並排、讓牌桌有空間 */
+@media (max-height: 560px) and (orientation: landscape) {
+  .room-topbar { flex-wrap: nowrap; gap: 8px; padding: 4px max(12px, env(safe-area-inset-right)) 4px max(12px, env(safe-area-inset-left)); }
+  .room-title { order: 0; flex: 1 1 auto; }
+  .room-title h1 { font-size: 15px; }
+  .room-meta { display: none; }
+  .room-leave { min-height: 32px; padding: 0 10px; }
+  .room-leave span.room-leave-text, .audio-label-room { display: none; }
+  .room-topbar .room-code { display: none; }
+  .room-count-chip { padding: 4px 10px; font-size: 13px; }
+  .room-table { min-height: 0; }
+  .room-table-wrap { padding: 4px 12px; }
+  .table-center { gap: 4px; }
+  .pile-row { transform: scale(.78); margin: -8px 0; }
+
+  .room-screen[data-phase="playing"] { --seat-size: 32px; --hand-card-w: 54px; }
+  .room-screen[data-phase="playing"] .room-hand { height: calc(var(--hand-card-w) * 1.3 + 34px); }
+  .room-screen[data-phase="playing"] .hand-fan { padding-top: 34px; }
+  .hand-card.is-selected { --sel: -22px; }
+
+  .room-actions { padding: 4px max(10px, env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left)); }
+  .game-actions { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+  .game-actions .turn-timer { width: 100%; justify-self: stretch; }
+  .game-actions .game-buttons { justify-self: end; width: auto; gap: 6px; }
+  .game-buttons .room-action { min-width: 70px; min-height: 34px; padding: 0 10px; font-size: 13px; flex: 0 0 auto; }
+  .turn-label { font-size: 12px; text-align: left; }
+  .dev-panel { bottom: 56px; }
+  .room-notice { top: auto; bottom: 52px; font-size: 13px; padding: 6px 14px; }
+  .room-screen[data-phase="playing"] .table-center { top: 56%; }
+  .turn-banner span { font-size: 26px; padding: 8px 20px; }
+}
+
+/* ---------- 減少動態 ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .hand-card { transition: none; }
+  .hand-card.is-flip-in img, .discard-slot.is-landing, .seat-avatar.is-bump, .room-hand.is-turn-glow::before { animation: none; }
+  .turn-banner.is-show span { animation: none; opacity: 1; }
+  .room-hand { scroll-behavior: auto; }
+}

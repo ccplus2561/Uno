@@ -35,6 +35,16 @@
   const MOCK_WINS = [3, 2, 1, 1, 0, 0, 0, 0, 0];
   const COLOR_NAMES = { red: "紅色", blue: "藍色", yellow: "黃色", green: "綠色" };
 
+  // 階段 5 假資料：抽牌時從這裡隨機拿一張（只為了展示動畫）
+  const DRAW_POOL = [
+    ...["red", "blue", "yellow", "green"].flatMap(color => [
+      ...[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `num${n}_${color}`),
+      `skip_${color}`, `reverse_${color}`, `plus2_${color}`
+    ]),
+    "wild", "wild_draw4"
+  ];
+  const KIND_LABELS = { skip: "跳過", reverse: "迴轉", plus2: "+2" };
+
   const SHOW_DEV_PANEL = true; // 開發用假資料面板，正式上線時改成 false
   const MIN_PLAYERS_TO_START = 2;
 
@@ -42,6 +52,99 @@
   let current = null;
   let copyTimer = null;
   let audioObserver = null;
+  let drawSeq = 0;
+
+  // 階段 5：動畫工具
+  const mq = query => (window.matchMedia ? window.matchMedia(query) : { matches: false });
+  const reducedMotionQuery = mq("(prefers-reduced-motion: reduce)");
+  const compactHandQuery = mq("(max-width: 720px), (max-height: 560px) and (orientation: landscape)");
+  const reduceMotion = () => reducedMotionQuery.matches;
+  const wait = ms => new Promise(resolve => window.setTimeout(resolve, reduceMotion() ? 0 : ms));
+
+  function cardColor(face) {
+    const parts = face.split("_");
+    return parts[0] === "wild" ? null : parts[1];
+  }
+
+  function cardLabel(face) {
+    if (face === "wild") return "萬用牌";
+    if (face === "wild_draw4") return "萬用 +4";
+    const [kind, color] = face.split("_");
+    const name = kind.startsWith("num") ? kind.slice(3) : KIND_LABELS[kind];
+    return `${COLOR_NAMES[color]}${kind.startsWith("num") ? " " : ""}${name}`;
+  }
+
+  function playCardSound(face) {
+    if (face === "wild_draw4") sound.wildDraw4();
+    else if (face === "wild") sound.wild();
+    else if (face.startsWith("skip")) sound.skip();
+    else if (face.startsWith("reverse")) sound.reverse();
+    else if (face.startsWith("plus2")) sound.plus2();
+    else sound.play();
+  }
+
+  // 讓一張牌從 fromEl 飛到 toEl（以 toEl 的大小為準）。減少動態時直接完成。
+  function flyCard(fromEl, toEl, face, options = {}) {
+    const { delay = 0, duration = 420, fromRotate = 0, toRotate = 0 } = options;
+    return new Promise(resolve => {
+      if (!screen || !fromEl || !toEl || reduceMotion() || typeof toEl.animate !== "function") {
+        resolve();
+        return;
+      }
+      const from = fromEl.getBoundingClientRect();
+      const to = toEl.getBoundingClientRect();
+      const width = toEl.offsetWidth || to.width;
+      const height = toEl.offsetHeight || to.height;
+      if (!width || !height) {
+        resolve();
+        return;
+      }
+      const flyer = el("img", "fly-card");
+      flyer.src = `assets/${face}.svg`;
+      flyer.alt = "";
+      flyer.setAttribute("aria-hidden", "true");
+      Object.assign(flyer.style, {
+        width: `${width}px`,
+        height: `${height}px`,
+        left: `${to.left + to.width / 2 - width / 2}px`,
+        top: `${to.top + to.height / 2 - height / 2}px`
+      });
+      screen.appendChild(flyer);
+      const dx = from.left + from.width / 2 - (to.left + to.width / 2);
+      const dy = from.top + from.height / 2 - (to.top + to.height / 2);
+      const scale = Math.max(0.2, Math.min(3, (fromEl.offsetWidth || from.width) / width));
+      const done = () => { flyer.remove(); resolve(); };
+      const animation = flyer.animate([
+        { transform: `translate(${dx}px, ${dy}px) scale(${scale}) rotate(${fromRotate}deg)`, opacity: 0.85 },
+        { transform: `translate(${dx * 0.35}px, ${dy * 0.35 - 30}px) scale(${(scale + 1) / 2 * 1.08}) rotate(${(fromRotate + toRotate) / 2}deg)`, opacity: 1, offset: 0.55 },
+        { transform: `rotate(${toRotate}deg)`, opacity: 1 }
+      ], { duration, delay, easing: "cubic-bezier(.22, .8, .3, 1)", fill: "backwards" });
+      animation.onfinish = done;
+      animation.oncancel = done;
+    });
+  }
+
+  function pulseClass(node, className) {
+    if (!node || reduceMotion()) return;
+    node.classList.remove(className);
+    void node.offsetWidth;
+    node.classList.add(className);
+    node.addEventListener("animationend", () => node.classList.remove(className), { once: true });
+  }
+
+  function setBusy(isBusy) {
+    current.busy = isBusy;
+    screen.classList.toggle("is-animating", isBusy);
+  }
+
+  const cardRot = button => (button && !compactHandQuery.matches ? parseFloat(button.style.getPropertyValue("--rot")) || 0 : 0);
+  const drawPileTop = () => screen.querySelector(".draw-pile img:last-child");
+  const discardSlot = () => screen.querySelector("[data-room-discard]");
+  const handButton = id => screen.querySelector(`.hand-card[data-card-id="${id}"]`);
+  const seatAvatar = key => {
+    const seat = Array.from(screen.querySelectorAll(".seat")).find(node => node.dataset.key === key);
+    return seat ? seat.querySelector(".seat-avatar") : null;
+  };
 
   const sound = new Proxy({}, {
     get: (_, name) => (...args) => {
@@ -80,6 +183,11 @@
       selectedId: null,
       timerKey: "",
       currentColor: MOCK_TOP_CARD.color,
+      topCard: { ...MOCK_TOP_CARD },
+      busy: false,
+      dealing: false,
+      lastTurnKey: "",
+      pendingWildId: null,
       items: { ...ITEM_START_COUNTS },
       bubbles: {}
     };
@@ -125,6 +233,7 @@
       avatar.appendChild(el("span", "seat-offline", "斷線中"));
     }
 
+    if (player) seat.title = player.name;
     seat.appendChild(avatar);
     seat.appendChild(el("div", "seat-name", player ? (player.isMe ? `${player.name}（你）` : player.name) : "等待玩家…"));
     if (player) seat.appendChild(el("div", "seat-info", player.isHost ? "房主" : "已加入"));
@@ -202,6 +311,7 @@
         </div>
       </footer>
 
+      <div class="turn-banner" data-turn-banner aria-hidden="true" hidden><span>輪到你了！</span></div>
       <div class="item-tip" data-item-tip role="status" hidden></div>
       <div class="room-notice" data-room-notice role="status" hidden></div>
       <div class="ov-backdrop" data-ov hidden>
@@ -242,6 +352,15 @@
           <div class="dev-row">
             <button type="button" data-dev="round">回合結算</button>
             <button type="button" data-dev="final">遊戲結算</button>
+          </div>
+          <strong>階段 5 動畫</strong>
+          <div class="dev-row">
+            <button type="button" data-dev="redeal">重播發牌</button>
+            <button type="button" data-dev="myturn">輪到你</button>
+          </div>
+          <div class="dev-row">
+            <button type="button" data-dev="oppplay">對手出牌</button>
+            <button type="button" data-dev="oppdraw">對手抽牌</button>
           </div>
         </div>
       </div>`;
@@ -292,8 +411,14 @@
     const cards = hand.querySelectorAll(".hand-card");
     if (cards.length < 2) return;
     const width = cards[0].offsetWidth;
+    if (!width) return;
+    // 手機：固定重疊量，張數多就橫向捲動
+    if (compactHandQuery.matches) {
+      cards.forEach((card, index) => { card.style.marginLeft = index === 0 ? "0" : `${-width * 0.36}px`; });
+      return;
+    }
     const available = hand.clientWidth - 24;
-    if (!width || !available) return;
+    if (!available) return;
     const step = Math.min(width * 0.58, (available - width) / (cards.length - 1));
     cards.forEach((card, index) => {
       card.style.marginLeft = index === 0 ? "0" : `${step - width}px`;
@@ -303,8 +428,8 @@
   function updateGameButtons() {
     const myTurn = isMyTurn();
     const selected = current.hand.some(card => card.id === current.selectedId && card.playable);
-    screen.querySelector('[data-game-action="draw"]').disabled = !myTurn;
-    screen.querySelector('[data-game-action="play"]').disabled = !(myTurn && selected);
+    screen.querySelector('[data-game-action="draw"]').disabled = !myTurn || current.busy;
+    screen.querySelector('[data-game-action="play"]').disabled = !(myTurn && selected) || current.busy;
     screen.querySelector('[data-game-action="uno"]').disabled = false;
   }
 
@@ -316,6 +441,12 @@
     void fill.offsetWidth;
     fill.style.animation = "";
     fill.style.animationDuration = `${TURN_SECONDS}s`;
+    window.clearTimeout(restartTimer.warn);
+    if (key && isMyTurn()) {
+      restartTimer.warn = window.setTimeout(() => {
+        if (current && isMyTurn() && current.timerKey === key) sound.timerWarn();
+      }, (TURN_SECONDS - 4) * 1000);
+    }
   }
 
   // 對局畫面：棄牌堆、顏色、方向、輪到誰、計時條、手牌
@@ -333,7 +464,7 @@
 
     discardImg.hidden = !playing;
     if (playing) {
-      discardImg.src = `assets/${MOCK_TOP_CARD.face}.svg`;
+      discardImg.src = `assets/${current.topCard.face}.svg`;
       discard.dataset.color = current.currentColor;
       chip.dataset.color = current.currentColor;
       chip.querySelector("span").textContent = `目前顏色：${COLOR_LABELS[current.currentColor]}`;
@@ -362,8 +493,15 @@
       label.classList.toggle("is-mine", myTurn);
       restartTimer(`${current.turn}-${players.length}`);
       updateGameButtons();
+      const turnKey = `${current.turn}:${turnPlayer.name}`;
+      if (turnKey !== current.lastTurnKey && !current.dealing) {
+        current.lastTurnKey = turnKey;
+        if (myTurn) announceMyTurn(); else sound.otherTurn();
+      }
     } else {
       current.timerKey = "";
+      current.lastTurnKey = "";
+      window.clearTimeout(restartTimer.warn);
     }
 
     renderHand();
@@ -464,12 +602,177 @@
     current.selectedId = null;
     current.timerKey = "";
     current.currentColor = MOCK_TOP_CARD.color;
+    current.topCard = { ...MOCK_TOP_CARD };
+    current.hand = MOCK_HAND.map(card => ({ ...card }));
+    current.drawCount = 48;
     current.items = { ...ITEM_START_COUNTS };
+    current.dealing = true;
+    current.lastTurnKey = "";
     renderTable();
     sound.success();
+    dealAnimation();
+  }
+
+  // ---------- 階段 5：動畫（全部用假資料觸發） ----------
+
+  // 發牌：牌從牌堆一張張飛到你的手牌，對手座位也各收到幾張牌背
+  async function dealAnimation() {
+    const session = current;
+    setBusy(true);
+    current.dealing = true;
+    renderGame(getPlayers());
+    const buttons = Array.from(screen.querySelectorAll(".hand-card"));
+    const source = drawPileTop();
+    const hand = screen.querySelector("[data-room-hand]").parentElement;
+    if (!reduceMotion()) {
+      buttons.forEach(button => { button.style.visibility = "hidden"; });
+      hand.scrollLeft = 0;
+    }
+    const others = current.others.map(player => seatAvatar(player.name)).filter(Boolean);
+    const step = 110;
+    const flights = [];
+    buttons.forEach((button, index) => {
+      const delay = index * step;
+      flights.push(flyCard(source, button, "card_back", { delay, duration: 360, toRotate: cardRot(button) }).then(() => {
+        if (current !== session) return;
+        button.style.visibility = "";
+        pulseClass(button, "is-flip-in");
+        if (!reduceMotion() || index === 0) sound.deal();
+      }));
+      if (index < 3) {
+        others.forEach((avatar, seatIndex) => {
+          flights.push(flyCard(source, avatar, "card_back", { delay: delay + (seatIndex + 1) * (step / (others.length + 1)), duration: 320 }));
+        });
+      }
+    });
+    await Promise.all(flights);
+    if (current !== session) return;
+    current.dealing = false;
+    setBusy(false);
+    renderGame(getPlayers());
+  }
+
+  function announceMyTurn() {
+    const banner = screen.querySelector("[data-turn-banner]");
+    banner.hidden = false;
+    pulseClass(banner, "is-show");
+    pulseClass(screen.querySelector(".room-hand"), "is-turn-glow");
+    sound.yourTurn();
+    window.clearTimeout(announceMyTurn.timer);
+    announceMyTurn.timer = window.setTimeout(() => { banner.hidden = true; }, 1500);
+  }
+
+  function landOnDiscard(face, color) {
+    current.topCard = { face, color };
+    current.currentColor = color;
+    const discard = discardSlot();
+    renderGame(getPlayers());
+    pulseClass(discard, "is-landing");
+    playCardSound(face);
+  }
+
+  // 你出牌：選中的牌飛到棄牌堆
+  async function playMyCard(cardId, chosenColor) {
+    const card = current.hand.find(entry => entry.id === cardId);
+    const button = handButton(cardId);
+    if (!card || current.busy) return;
+    const session = current;
+    setBusy(true);
+    updateGameButtons();
+    const flight = flyCard(button, discardSlot(), card.face, { duration: 380, fromRotate: cardRot(button), toRotate: (Math.random() - 0.5) * 16 });
+    if (button) button.style.visibility = "hidden";
+    await flight;
+    if (current !== session) return;
+    current.hand = current.hand.filter(entry => entry.id !== cardId);
+    current.selectedId = null;
+    landOnDiscard(card.face, chosenColor || cardColor(card.face) || current.currentColor);
+    if (current.hand.length === 1) sendBubble("__me", "UNO!");
+    await wait(450);
+    if (current !== session) return;
+    setBusy(false);
+    nextTurn();
+    renderTable();
+  }
+
+  // 你抽牌：牌背從牌堆飛進手牌，再翻成正面
+  async function drawMyCard() {
+    if (current.busy) return;
+    const session = current;
+    setBusy(true);
+    drawSeq += 1;
+    const face = DRAW_POOL[Math.floor(Math.random() * DRAW_POOL.length)];
+    const card = { id: `d${drawSeq}`, face, label: cardLabel(face), playable: Math.random() < 0.5 };
+    current.hand.push(card);
+    current.drawCount = Math.max(0, current.drawCount - 1);
+    current.selectedId = null;
+    renderGame(getPlayers());
+    const button = handButton(card.id);
+    if (button && compactHandQuery.matches) {
+      button.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "nearest", inline: "nearest" });
+      await wait(250);
+    }
+    if (button) button.style.visibility = "hidden";
+    sound.draw();
+    await flyCard(drawPileTop(), button, "card_back", { duration: 420, toRotate: cardRot(button) });
+    if (current !== session) return;
+    if (button) {
+      button.style.visibility = "";
+      pulseClass(button, "is-flip-in");
+    }
+    setBusy(false);
+    updateGameButtons();
+    showNotice(`你抽到了 ${card.label}`);
+  }
+
+  function opponentKey() {
+    const players = getPlayers();
+    const turnPlayer = players[current.turn];
+    if (turnPlayer && !turnPlayer.isMe) return turnPlayer;
+    return current.others[0] || null;
+  }
+
+  // 對手出牌：牌從對手座位飛到棄牌堆
+  async function opponentPlay() {
+    const player = opponentKey();
+    if (!player || current.busy) return;
+    const session = current;
+    setBusy(true);
+    const face = DRAW_POOL[Math.floor(Math.random() * DRAW_POOL.length)];
+    const color = cardColor(face) || ["red", "blue", "yellow", "green"][Math.floor(Math.random() * 4)];
+    await flyCard(seatAvatar(player.name), discardSlot(), face, { duration: 420, toRotate: (Math.random() - 0.5) * 16 });
+    if (current !== session) return;
+    player.handCount = Math.max(1, (player.handCount || 1) - 1);
+    landOnDiscard(face, color);
+    showNotice(`${player.name} 出了 ${cardLabel(face)}${cardColor(face) ? "" : `，指定${COLOR_NAMES[color]}`}`);
+    await wait(450);
+    if (current !== session) return;
+    setBusy(false);
+    nextTurn();
+    renderTable();
+  }
+
+  // 對手抽牌：牌背從牌堆飛到對手座位
+  async function opponentDraw() {
+    const player = opponentKey();
+    if (!player || current.busy) return;
+    const session = current;
+    setBusy(true);
+    sound.draw();
+    await flyCard(drawPileTop(), seatAvatar(player.name), "card_back", { duration: 380 });
+    if (current !== session) return;
+    player.handCount = (player.handCount || 0) + 1;
+    current.drawCount = Math.max(0, current.drawCount - 1);
+    setBusy(false);
+    renderTable();
+    pulseClass(seatAvatar(player.name), "is-bump");
   }
 
   function stopGame() {
+    screen.querySelectorAll(".fly-card").forEach(node => node.remove());
+    current.busy = false;
+    current.dealing = false;
+    current.pendingWildId = null;
+    screen.classList.remove("is-animating");
     current.phase = "waiting";
     current.selectedId = null;
     renderTable();
@@ -487,13 +790,13 @@
       const name = MOCK_NAMES[current.nameCursor % MOCK_NAMES.length];
       current.nameCursor += 1;
       current.others.push({ name, justJoined: true, handCount: 7 });
-      sound.success();
+      sound.playerJoin();
       showNotice(`${name} 加入了房間`);
     } else if (action === "remove" && !(current.phase === "playing" && getPlayers().length <= 2)) {
       for (let i = current.others.length - 1; i >= 0; i -= 1) {
         if (!current.others[i].isHost) {
           const [gone] = current.others.splice(i, 1);
-          sound.close();
+          sound.playerLeave();
           showNotice(`${gone.name} 離開了房間`);
           break;
         }
@@ -522,6 +825,21 @@
       return;
     } else if (action === "round" || action === "final") {
       openResults(action === "final" ? "game" : "round");
+      return;
+    } else if (["redeal", "myturn", "oppplay", "oppdraw"].includes(action)) {
+      if (current.phase !== "playing") {
+        showNotice("請先切換到「對局中」");
+      } else if (action === "redeal" && !current.busy) {
+        startGame();
+      } else if (action === "myturn" && !current.busy) {
+        current.turn = getPlayers().length - 1;
+        current.selectedId = null;
+        renderTable();
+      } else if (action === "oppplay") {
+        opponentPlay();
+      } else if (action === "oppdraw") {
+        opponentDraw();
+      }
       return;
     } else if (action === "phase") {
       if (current.phase === "waiting") startGame(); else stopGame();
@@ -635,7 +953,8 @@
       }
     } else if (target.closest(".hand-card")) {
       const button = target.closest(".hand-card");
-      if (!button.disabled && current.phase === "playing") {
+      if (!button.disabled && current.phase === "playing" && !current.busy) {
+        if (compactHandQuery.matches) button.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "nearest", inline: "nearest" });
         current.selectedId = current.selectedId === button.dataset.cardId ? null : button.dataset.cardId;
         screen.querySelectorAll(".hand-card").forEach(card => {
           card.classList.toggle("is-selected", card.dataset.cardId === current.selectedId);
@@ -719,6 +1038,7 @@
   }
 
   function closeOverlay() {
+    if (current) current.pendingWildId = null;
     if (!screen) return;
     const backdrop = screen.querySelector("[data-ov]");
     if (backdrop.hidden) return;
@@ -799,7 +1119,7 @@
     if (!item || !current.items[key]) return;
     current.items[key] -= 1;
     closeOverlay();
-    sound.success();
+    sound.item();
     showItemTip(current.playerName, targetName || (item.needsTarget ? "對手" : "所有人"), item, true);
     renderGame(getPlayers());
   }
@@ -874,7 +1194,7 @@
     }, 2800);
     current.bubbles[key] = { text, timer };
     applyBubbles();
-    sound.tap();
+    if (text === "UNO!") sound.uno(); else sound.emote();
   }
 
   function applyBubbles() {
@@ -1022,21 +1342,29 @@
     children.push(actions);
 
     showOverlay(children, { dismissible: false, label: isGame ? "遊戲結算" : "回合結算", className: "is-wide is-results" });
-    sound.success();
+    if (!isGame) sound.roundEnd(); else if (winner.isMe) sound.win(); else sound.lose();
   }
 
   function handleGameAction(action, button) {
-    sound.tap();
     if (action === "play") {
       const card = current.hand.find(entry => entry.id === current.selectedId);
-      if (card && card.face.startsWith("wild")) {
+      if (!card) return;
+      if (card.face.startsWith("wild")) {
+        sound.tap();
+        current.pendingWildId = card.id;
         openColorPicker(card.label);
         return;
       }
+      playMyCard(card.id);
+      return;
+    } else if (action === "draw") {
+      drawMyCard();
+      return;
     } else if (action === "uno") {
       sendBubble("__me", "UNO!");
       return;
     }
+    sound.tap();
     showNotice(`「${button.textContent.trim()}」目前只是畫面展示，之後才會接上遊戲。`);
   }
 
@@ -1052,10 +1380,16 @@
       closeOverlay();
     } else if (target.closest("[data-pick-color]")) {
       const color = target.closest("[data-pick-color]").dataset.pickColor;
-      current.currentColor = color;
+      const wildId = current.pendingWildId;
+      current.pendingWildId = null;
       closeOverlay();
-      sound.success();
-      renderGame(getPlayers());
+      sound.colorPick();
+      if (wildId) {
+        playMyCard(wildId, color);
+      } else {
+        current.currentColor = color;
+        renderGame(getPlayers());
+      }
       showNotice(`你選了${COLOR_NAMES[color]}（畫面展示）`);
     } else if (target.closest("[data-use-item]")) {
       const item = ITEMS.find(entry => entry.key === target.closest("[data-use-item]").dataset.useItem);
@@ -1119,6 +1453,7 @@
         audioObserver.observe(lobbyButton, { attributes: true, attributeFilter: ["aria-pressed"] });
       }
       window.addEventListener("resize", layoutHand);
+      if (typeof compactHandQuery.addEventListener === "function") compactHandQuery.addEventListener("change", () => { if (current) renderHand(); });
       buildEmotePop();
     }
 
@@ -1145,6 +1480,11 @@
     const onLeave = current && current.onLeave;
     Object.values(current ? current.bubbles : {}).forEach(bubble => window.clearTimeout(bubble.timer));
     window.clearTimeout(tipTimer);
+    window.clearTimeout(restartTimer.warn);
+    window.clearTimeout(announceMyTurn.timer);
+    screen.querySelectorAll(".fly-card").forEach(node => node.remove());
+    screen.classList.remove("is-animating");
+    screen.querySelector("[data-turn-banner]").hidden = true;
     screen.querySelector("[data-item-tip]").hidden = true;
     closeOverlay();
     closeEmote();
