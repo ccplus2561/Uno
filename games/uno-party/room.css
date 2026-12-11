@@ -142,10 +142,14 @@ body.is-in-room .ambient { display: none; }
 }
 .hand-fan { display: flex; justify-content: center; pointer-events: none; padding-top: 30px; }
 .hand-card {
+  --sel: 0px;
+  flex: 0 0 auto; padding: 0; border: 0; background: none; cursor: default; color: inherit;
   width: var(--hand-card-w); aspect-ratio: 360 / 534; margin-left: calc(var(--hand-card-w) * -.42);
-  transform: rotate(var(--rot)) translateY(var(--lift)); transform-origin: 50% 120%;
-  filter: drop-shadow(0 6px 8px rgba(0, 0, 0, .35)); opacity: .55;
+  transform: rotate(var(--rot)) translateY(calc(var(--lift) + var(--sel))); transform-origin: 50% 120%;
+  filter: drop-shadow(0 6px 8px rgba(0, 0, 0, .35));
+  transition: transform .18s ease, filter .18s ease;
 }
+.room-screen[data-phase="waiting"] .hand-card { opacity: .55; }
 .hand-card:first-child { margin-left: 0; }
 .hand-card img { width: 100%; height: 100%; display: block; }
 .hand-caption {
@@ -275,3 +279,113 @@ body.is-in-room .ambient { display: none; }
   .dev-panel { bottom: 120px; }
   .room-notice { top: 70px; }
 }
+
+/* ================================
+   階段 3：對局中的畫面（全部是假資料與靜態版面）
+   ================================ */
+.room-screen[data-phase="playing"] { --hand-card-w: 104px; }
+.room-screen[data-phase="playing"] .hand-caption { display: none; }
+.room-screen[data-phase="playing"] .room-hand { height: calc(var(--hand-card-w) * 1.3 + 62px); }
+.room-screen[data-phase="playing"] .hand-fan { padding-top: 62px; pointer-events: auto; }
+.room-screen[data-phase="playing"] .table-status,
+.room-screen[data-phase="playing"] .invite-row,
+.room-screen[data-phase="playing"] .table-status .dots,
+.room-screen[data-phase="playing"] .seat-info { display: none; }
+.room-screen[data-phase="waiting"] .color-chip { display: none; }
+
+/* 手牌：可出的亮起、不可出的變暗、選取上浮 */
+.hand-card img { pointer-events: none; }
+.hand-card.is-playable { cursor: pointer; filter: drop-shadow(0 0 10px rgba(245, 166, 35, .75)) drop-shadow(0 6px 8px rgba(0, 0, 0, .35)); }
+.hand-card.is-playable:hover { --sel: -14px; }
+.hand-card.is-dim { filter: brightness(.45) saturate(.6) drop-shadow(0 4px 6px rgba(0, 0, 0, .3)); }
+.hand-card.is-selected { --sel: -32px; z-index: 3; filter: drop-shadow(0 0 14px rgba(245, 166, 35, .95)) drop-shadow(0 10px 12px rgba(0, 0, 0, .4)); }
+.hand-card.is-selected img { outline: 3px solid var(--yellow); outline-offset: -3px; border-radius: 12px; }
+
+/* 棄牌堆與顏色 */
+.discard-slot { position: relative; transition: border-color .2s ease, box-shadow .2s ease; }
+.discard-top { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 10px; }
+.discard-top[hidden] { display: none; }
+.room-screen[data-phase="playing"] .discard-slot { border: 3px solid var(--cream); }
+.discard-slot[data-color="red"] { border-color: var(--red) !important; box-shadow: 0 0 22px rgba(226, 62, 87, .6); }
+.discard-slot[data-color="blue"] { border-color: #34b6cb !important; box-shadow: 0 0 22px rgba(52, 182, 203, .6); }
+.discard-slot[data-color="yellow"] { border-color: var(--yellow) !important; box-shadow: 0 0 22px rgba(245, 166, 35, .6); }
+.discard-slot[data-color="green"] { border-color: #3fbf7a !important; box-shadow: 0 0 22px rgba(63, 191, 122, .6); }
+.color-chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px; background: rgba(21, 24, 43, .8); font-size: 12px; font-weight: 800; color: var(--cream); }
+.color-chip i { width: 10px; height: 10px; border-radius: 50%; background: var(--cream); }
+.color-chip[data-color="red"] i { background: var(--red); }
+.color-chip[data-color="blue"] i { background: #34b6cb; }
+.color-chip[data-color="yellow"] i { background: var(--yellow); }
+.color-chip[data-color="green"] i { background: #3fbf7a; }
+.pile { text-align: center; }
+
+/* 出牌方向 */
+.room-screen[data-phase="playing"] .direction-ring { animation: dir-spin 6s linear infinite; }
+.room-screen[data-phase="playing"] .direction-ring.is-ccw { animation-direction: reverse; }
+@keyframes dir-spin { to { transform: rotate(360deg); } }
+
+/* 其他玩家：剩餘牌數、UNO 提示、輪到誰 */
+.seat-count {
+  position: absolute; right: -10px; bottom: -4px; display: inline-flex; align-items: center; gap: 4px;
+  padding: 1px 8px 1px 6px; border-radius: 999px; background: rgba(21, 24, 43, .96);
+  border: 1px solid rgba(247, 240, 220, .6); font-size: 12px; line-height: 18px;
+}
+.mini-card { width: 9px; height: 13px; border-radius: 2px; background: var(--red); border: 1px solid var(--cream); transform: rotate(-8deg); }
+.seat-uno {
+  position: absolute; top: -10px; right: -18px; padding: 1px 8px; border-radius: 6px; background: var(--red);
+  border: 2px solid var(--cream); color: #fff9eb; font-size: 11px; font-weight: 900; letter-spacing: .04em;
+  transform: rotate(10deg); animation: uno-pop 1s ease-in-out infinite alternate; z-index: 2;
+}
+@keyframes uno-pop { to { transform: rotate(10deg) scale(1.14); } }
+.seat.is-turn .seat-avatar { box-shadow: 0 0 0 5px rgba(245, 166, 35, .9), 0 0 24px rgba(245, 166, 35, .6); animation: turn-pulse 1.4s ease-in-out infinite; }
+.seat.is-turn .seat-name { background: var(--yellow); color: #2b1d05; }
+@keyframes turn-pulse { 50% { box-shadow: 0 0 0 8px rgba(245, 166, 35, .45), 0 0 30px rgba(245, 166, 35, .35); } }
+
+/* 計時條與操作列 */
+.game-actions { display: grid; justify-items: center; gap: 8px; width: 100%; }
+.game-buttons { display: flex; justify-content: center; gap: 10px; width: 100%; }
+.turn-timer { display: grid; gap: 4px; width: min(560px, 92%); }
+.turn-label { text-align: center; font-size: 13px; font-weight: 800; color: var(--muted); }
+.turn-label.is-mine { color: var(--yellow); }
+.timer-track { height: 8px; border-radius: 999px; background: rgba(247, 240, 220, .15); overflow: hidden; }
+.timer-fill {
+  display: block; height: 100%; width: 100%; border-radius: 999px; background: var(--green); transform-origin: left center;
+  animation: timer-run 15s linear forwards;
+}
+@keyframes timer-run {
+  0% { transform: scaleX(1); background: var(--green); }
+  55% { background: var(--yellow); }
+  100% { transform: scaleX(0); background: var(--red); }
+}
+.room-action.is-play { background: var(--green); border-color: transparent; color: #fff9eb; }
+.room-action.is-uno:not(:disabled) { box-shadow: 0 8px 20px rgba(226, 62, 87, .35); cursor: pointer; }
+.room-action:not(:disabled) { cursor: pointer; }
+.room-action.is-uno:not(:disabled):active { transform: scale(.94); }
+
+@media (max-width: 980px) {
+  .room-screen[data-phase="playing"] { --hand-card-w: 86px; }
+}
+@media (max-width: 720px) {
+  .room-screen[data-phase="playing"] { --hand-card-w: 66px; }
+  .room-screen[data-phase="playing"] .room-hand { height: calc(var(--hand-card-w) * 1.3 + 54px); }
+  .room-screen[data-phase="playing"] .hand-fan { padding-top: 54px; }
+  .room-screen[data-phase="playing"] .table-center { top: 47%; }
+  .seat-count { right: -12px; padding: 0 6px 0 5px; font-size: 11px; line-height: 16px; }
+  .seat-uno { right: -22px; font-size: 10px; padding: 0 6px; }
+  .game-buttons { gap: 6px; }
+  .game-buttons .room-action { min-width: 0; flex: 1; padding: 0 4px; min-height: 42px; font-size: 14px; }
+  .color-chip { font-size: 11px; padding: 1px 7px; }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  .room-screen[data-phase="playing"] { --hand-card-w: 56px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .room-screen[data-phase="playing"] .direction-ring, .seat.is-turn .seat-avatar, .seat-uno { animation: none; }
+  .timer-fill { animation: none; transform: scaleX(.6); }
+}
+
+.room-screen[data-phase="playing"] .table-center { top: 48%; }
+
+.game-actions { grid-template-columns: minmax(0, 1fr); }
+.game-actions .turn-timer { justify-self: center; }
+.game-actions .game-buttons { justify-self: stretch; }
+.color-chip { white-space: nowrap; }
